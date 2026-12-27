@@ -1300,3 +1300,43 @@ fn animated_led_legend_fades_with_the_under_key_glow() {
     assert_ne!(dim, full);
     assert!((off >> 16) < (dim >> 16) && (dim >> 16) < (full >> 16));
 }
+
+
+#[test]
+fn scene_fade_is_short_and_does_not_trigger_for_key_edits_or_hover() {
+    use crate::{model::{Act, App}, Scene, SceneFade, SCENE_FADE_MS};
+    let mut a = App::new(0);
+    let original = Scene::of(&a);
+    a.hover = Some(Act::Key(9));
+    a.selected = Some(9);
+    a.brightness_percent[0] = 50;
+    assert_eq!(Scene::of(&a), original);
+    a.tab = 1;
+    assert_ne!(Scene::of(&a), original);
+    a.page = 5;
+    let settings = Scene::of(&a);
+    assert_ne!(settings, original);
+    a.page = 1;
+    a.tab = 0;
+    assert_eq!(Scene::of(&a), original);
+    assert!(SceneFade::alpha_at(0.) > SceneFade::alpha_at(SCENE_FADE_MS / 2.));
+    assert!(SceneFade::alpha_at(SCENE_FADE_MS / 2.) > 0);
+    assert_eq!(SceneFade::alpha_at(SCENE_FADE_MS), 0);
+    assert_eq!(SceneFade::alpha_at(SCENE_FADE_MS * 10.), 0);
+}
+
+#[test]
+fn native_scene_blend_preserves_unaffected_pixels_and_fades_colors() {
+    use crate::draw::*;
+    let mut old = Surface::new(16, 16);
+    let mut next = Surface::new(16, 16);
+    old.fill(r(0., 0., 16., 16.), 0xff0000);
+    next.fill(r(0., 0., 16., 16.), 0x0000ff);
+    assert!(next.blend(&old, r(4., 4., 8., 8.), 128));
+    let pixels = next.pixels();
+    assert_eq!(pixels[0] & 0x00ffffff, 0x0000ff);
+    let mixed = pixels[7 * 16 + 7] & 0x00ffffff;
+    let red = (mixed >> 16) & 255;
+    let blue = mixed & 255;
+    assert!((120..=136).contains(&red) && (120..=136).contains(&blue));
+}

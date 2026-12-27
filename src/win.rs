@@ -9,6 +9,14 @@ pub struct Rect {
     pub right: i32,
     pub bottom: i32,
 }
+// Win32 BLENDFUNCTION (four bytes, passed by value).
+#[repr(C)]
+pub struct BlendFunction {
+    pub op: u8,
+    pub flags: u8,
+    pub constant_alpha: u8,
+    pub alpha_format: u8,
+}
 #[repr(C)]
 pub struct Paint {
     pub dc: H,
@@ -143,6 +151,11 @@ extern "system" {
     pub fn DeleteDC(dc: H) -> i32;
     pub fn BitBlt(dc: H, x: i32, y: i32, w: i32, h: i32, src: H, sx: i32, sy: i32, rop: u32)
         -> i32;
+    pub fn GdiAlphaBlend(
+        dc: H, x: i32, y: i32, w: i32, h: i32,
+        src: H, sx: i32, sy: i32, sw: i32, sh: i32,
+        blend: BlendFunction,
+    ) -> i32;
     pub fn SetBkMode(dc: H, m: i32) -> i32;
     pub fn SetTextColor(dc: H, c: u32) -> u32;
     pub fn SetDCBrushColor(dc: H, c: u32) -> u32;

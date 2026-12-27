@@ -26,6 +26,8 @@ internetu ani .NET.
 
 ## Ustawienia aplikacji
 
+Zmiana widoku, kategorii i głównych opcji wykorzystuje krótkie płynne przejście. Przy wyłączonych animacjach systemu Windows przejścia widoków są natychmiastowe.
+
 Wybierz język, częstotliwość odpytywania i eliminację drgań, a następnie kliknij
 **Zastosuj zmiany**. Język zmienia się od razu i jest zapamiętywany na tym koncie
 Windows. Ustawienia USB są zapisywane na aktywnym profilu. Plik

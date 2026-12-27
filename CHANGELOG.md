@@ -4,6 +4,7 @@
 
 ### Preview
 
+- Add a short, motion-preference-aware crossfade for major views and option changes, without animating routine clicks or dragging.
 - Animate lighting effects in the active Lighting tab. The simulation changes only local preview pixels, not device settings or USB traffic.
 
 ### Security and reliability

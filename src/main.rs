@@ -16,8 +16,43 @@ mod view;
 mod win;
 use draw::*;
 use model::*;
-use std::{cell::RefCell, ptr::null};
+use std::{cell::RefCell, ptr::null, time::Instant};
 use win::*;
+
+// Only deliberate navigation and substantial content switches trigger a
+// transition; hovering, typing, selecting keys and dragging sliders do not.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+struct Scene {
+    page: usize,
+    profile: u8,
+    detail: [usize; 3],
+}
+impl Scene {
+    fn of(a: &App) -> Self {
+        let detail = match a.page {
+            1 => [a.tab, a.area, a.layer],
+            2 => [a.profile.blocks[0][9] as usize, a.scheme, 0],
+            3 => [a.slot, 0, 0],
+            _ => [0; 3],
+        };
+        Self { page: a.page, profile: a.profile.p, detail }
+    }
+}
+const SCENE_FADE_MS: f32 = 170.;
+struct SceneFade {
+    previous: Surface,
+    start: Instant,
+}
+impl SceneFade {
+    fn alpha_at(ms: f32) -> u8 {
+        // The new screen becomes visible immediately and settles quickly.
+        let t = (ms / SCENE_FADE_MS).clamp(0., 1.);
+        (224. * (1. - t).powi(2)).round() as u8
+    }
+    fn alpha(&self) -> u8 {
+        Self::alpha_at(self.start.elapsed().as_secs_f32() * 1000.)
+    }
+}
 
 struct Window {
     app: App,
@@ -25,6 +60,9 @@ struct Window {
     overlay: Surface,
     preview_timer: bool,
     preview_dirty: bool,
+    scene: Option<Scene>,
+    scene_fade: Option<SceneFade>,
+    fade_timer: bool,
 }
 impl Window {
     fn new(h: H) -> Self {
@@ -34,6 +72,9 @@ impl Window {
             overlay: Surface::new(1, 1),
             preview_timer: false,
             preview_dirty: false,
+            scene: None,
+            scene_fade: None,
+            fade_timer: false,
         }
     }
     // The timer is independent of the popup animation loop. At most ~15
@@ -70,11 +111,45 @@ impl Window {
             }
         }
     }
+    fn stop_scene_fade(&mut self) {
+        self.scene_fade = None;
+        if self.fade_timer {
+            unsafe { KillTimer(self.app.window, 3); }
+            self.fade_timer = false;
+        }
+    }
+    fn begin_scene_fade(&mut self) {
+        let (w, h) = (self.base.w, self.base.h);
+        // Keep the extra snapshot temporary and bounded. On a low-memory
+        // machine or with reduced motion, navigation still works instantly.
+        if self.app.window == 0 || self.app.reduced || self.app.preview_minimized
+            || i64::from(w) * i64::from(h) > 8_388_608
+        {
+            self.stop_scene_fade();
+            return;
+        }
+        let Some(mut previous) = Surface::try_new(w, h) else {
+            self.stop_scene_fade();
+            return;
+        };
+        let whole = r(0., 0., w as f32, h as f32);
+        previous.copy(&self.base, whole);
+        // If another option is selected rapidly, start from the current
+        // composite rather than flashing back to an older screen.
+        if let Some(old) = &self.scene_fade {
+            previous.blend(&old.previous, whole, old.alpha());
+        }
+        if !self.fade_timer {
+            self.fade_timer = unsafe { SetTimer(self.app.window, 3, 16, 0) } != 0;
+        }
+        self.scene_fade = self.fade_timer.then_some(SceneFade {
+            previous, start: Instant::now(),
+        });
+    }
     fn paint(&mut self, dc: H, area: Rect, w: i32, h: i32) {
         if w <= 0 || h <= 0 {
             return;
         }
-        let a = &mut self.app;
         if (self.base.w, self.base.h) != (w, h) {
             // Keep the old surfaces if an extreme resize or GDI allocation
             // failure prevents creating either new back buffer.
@@ -84,12 +159,26 @@ impl Window {
             let Some(overlay) = Surface::try_new(w, h) else {
                 return;
             };
+            self.stop_scene_fade();
+            self.scene = None;
             self.base = base;
             self.overlay = overlay;
-            a.dirty = true;
-            a.popup = None;
-            a.tip = None;
+            self.app.dirty = true;
+            self.app.popup = None;
+            self.app.tip = None;
         }
+        let next = Scene::of(&self.app);
+        if self.scene != Some(next) {
+            if self.scene.is_some() {
+                self.begin_scene_fade();
+            }
+            self.scene = Some(next);
+            self.app.dirty = true;
+        }
+        if self.scene_fade.as_ref().is_some_and(|fade| fade.alpha() == 0) {
+            self.stop_scene_fade();
+        }
+        let a = &mut self.app;
         if a.dirty {
             a.render(&mut self.base);
         } else if self.preview_dirty {
@@ -97,6 +186,13 @@ impl Window {
         }
         self.preview_dirty = false;
         let mut source = self.base.dc;
+        let damage = r(area.left as f32, area.top as f32,
+            (area.right - area.left) as f32, (area.bottom - area.top) as f32);
+        if let Some(fade) = &self.scene_fade {
+            self.overlay.copy(&self.base, damage);
+            self.overlay.blend(&fade.previous, damage, fade.alpha());
+            source = self.overlay.dc;
+        }
         if let Some(p) = a.popup.as_mut() {
             let t = p.amount();
             p.settled = !p.closing && t >= 1.;
@@ -105,15 +201,9 @@ impl Window {
             } else {
                 // Copy only the invalidated pixels. The keyboard stays in the cached background.
                 let d = &mut self.overlay;
-                d.copy(
-                    &self.base,
-                    r(
-                        area.left as f32,
-                        area.top as f32,
-                        (area.right - area.left) as f32,
-                        (area.bottom - area.top) as f32,
-                    ),
-                );
+                if source == self.base.dc {
+                    d.copy(&self.base, damage);
+                }
                 let bounds = p.bounds;
                 let height = bounds.h * t;
                 let clip = r(
@@ -246,6 +336,13 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 return 0;
             }
             5 => {
+                if w == 1 {
+                    window.scene_fade = None;
+                    if window.fade_timer {
+                        KillTimer(h, 3);
+                        window.fade_timer = false;
+                    }
+                }
                 a.preview_minimized = w == 1;
                 a.end_selection();
                 a.popup = None;
@@ -322,6 +419,16 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                     }
                     a.dirty = true;
                 }
+            }
+            0x113 if w == 3 => {
+                if window.fade_timer {
+                    // Invalidate one final frame even if the fade has expired.
+                    if window.scene_fade.as_ref().is_none_or(|fade| fade.alpha() == 0) {
+                        window.stop_scene_fade();
+                    }
+                    InvalidateRect(h, null(), 0);
+                }
+                return 0;
             }
             0x113 if w == 2 => {
                 if window.preview_timer {

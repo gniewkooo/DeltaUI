@@ -174,6 +174,28 @@ impl Surface {
         }
         self.pending = true;
     }
+    // Blend a cached surface with constant alpha. Clamp to both bitmaps;
+    // no per-pixel alpha or raw-pointer access is involved.
+    pub fn blend(&mut self, src: &Surface, area: R, alpha: u8) -> bool {
+        let q = area.px();
+        let left = q.left.max(0);
+        let top = q.top.max(0);
+        let right = q.right.min(self.w).min(src.w);
+        let bottom = q.bottom.min(self.h).min(src.h);
+        if alpha == 0 || right <= left || bottom <= top {
+            return true;
+        }
+        let w = right - left;
+        let h = bottom - top;
+        // SAFETY: both DCs belong to live distinct Surfaces; the rectangles
+        // are clipped to their actual dimensions. AC_SRC_OVER, no pixel alpha.
+        let ok = unsafe {
+            GdiAlphaBlend(self.dc, left, top, w, h, src.dc, left, top, w, h,
+                BlendFunction { op: 0, flags: 0, constant_alpha: alpha, alpha_format: 0 })
+        } != 0;
+        self.pending |= ok;
+        ok
+    }
     pub fn pixels(&mut self) -> &mut [u32] {
         self.flush();
         // SAFETY: try_new checked the positive dimensions and bounded their
