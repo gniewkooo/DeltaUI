@@ -4,7 +4,7 @@
 !include "LogicLib.nsh"
 !include "nsDialogs.nsh"
 !include "x64.nsh"
-!addplugindir "..\bin"
+!addplugindir "..\bin\nsis-plugins"
 
 !ifndef APP_EXE
   !define APP_EXE "..\bin\DeltaUI.exe"
