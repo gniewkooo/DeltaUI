@@ -17,6 +17,14 @@ if not exist "%VCToolsInstallDir%bin\Hostx64\x86\cl.exe" (
   echo Visual Studio x64-hosted x86 C++ tools are required for the installer plugin.
   exit /b 1
 )
+if exist "bin\DeltaUI.ico" del /q "bin\DeltaUI.ico"
+set "DELTA_INSTALLER_ICON=%CD%\bin\DeltaUI.ico"
+cargo build --locked --release || exit /b 1
+if not exist "bin\DeltaUI.ico" (
+  echo DeltaUI icon was not generated.
+  exit /b 1
+)
+set "DELTA_INSTALLER_ICON="
 rem The standard Windows NSIS package uses an x86 installer host for x64 apps too.
 rem Select both the compiler and libraries explicitly, even in an x64 prompt.
 set "LIB=%VCToolsInstallDir%lib\x86;%WindowsSdkDir%Lib\%WindowsSDKVersion%um\x86;%WindowsSdkDir%Lib\%WindowsSDKVersion%ucrt\x86"

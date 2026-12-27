@@ -62,9 +62,15 @@ fn make_icon(path: &std::path::Path) -> std::io::Result<()> {
 
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
+    println!("cargo:rerun-if-env-changed=DELTA_INSTALLER_ICON");
     if cfg!(target_os = "windows") {
         let icon = std::path::PathBuf::from(std::env::var_os("OUT_DIR").expect("OUT_DIR")).join("DeltaUI.ico");
         make_icon(&icon).expect("Cannot generate DeltaUI icon");
+        if let Some(destination) = std::env::var_os("DELTA_INSTALLER_ICON") {
+            let destination = std::path::PathBuf::from(destination);
+            println!("cargo:rerun-if-changed={}", destination.display());
+            std::fs::copy(&icon, destination).expect("Cannot export DeltaUI installer icon");
+        }
         winres::WindowsResource::new()
             .set("LegalCopyright", "Copyright (c) 2026 Gniewomir Makowski")
             .set("ProductName", "DeltaUI")
