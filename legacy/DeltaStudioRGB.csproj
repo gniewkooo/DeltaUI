@@ -1,0 +1,29 @@
+<Project ToolsVersion="4.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <Configuration Condition="'$(Configuration)' == ''">Debug</Configuration>
+    <Platform Condition="'$(Platform)' == ''">AnyCPU</Platform>
+    <ProjectGuid>{35307286-B890-4D14-994F-FEC4E4C117D4}</ProjectGuid>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>DeltaStudioRGB</AssemblyName>
+    <RootNamespace>DeltaStudio</RootNamespace>
+    <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <OutputPath>bin\$(Configuration)\</OutputPath>
+    <DebugSymbols Condition="'$(Configuration)' == 'Debug'">true</DebugSymbols>
+    <Optimize Condition="'$(Configuration)' == 'Release'">true</Optimize>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="System" />
+    <Reference Include="System.Core" />
+    <Reference Include="System.Drawing" />
+    <Reference Include="System.Windows.Forms" />
+    <Compile Include="Advanced.cs" />
+    <Compile Include="DeltaStudio.cs" />
+    <Compile Include="KeyDeck.cs" />
+    <Compile Include="Lighting.cs" />
+    <Compile Include="MacroRecorder.cs" />
+    <Compile Include="Matrix.cs" />
+    <Compile Include="ProfileFile.cs" />
+    <Compile Include="StudioUI.cs" />
+  </ItemGroup>
+  <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
+</Project>

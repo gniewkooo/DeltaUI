@@ -1,0 +1,61 @@
+﻿DSL Community — Version 1.1
+
+Copyright (c) 2026 Gniewomir Makowski, ausschließlich im Umfang seiner Rechte.
+Deutsche Übersetzung von licenses/Community.md. Soweit gesetzlich zulässig, ist die polnische Fassung maßgeblich.
+
+1. Gegenstand und Vorrang
+
+„Programm“ bezeichnet ursprünglichen Code, Binärdateien und Dokumentation von DeltaUI, die mit dieser Lizenzversion bereitgestellt werden. „Rechteinhaber“ bezeichnet Gniewomir Makowski im Umfang der Rechte, über die er verfügen darf. Nicht vorhandene Rechte werden nicht eingeräumt.
+
+Drittkomponenten und fremde Materialien behalten ihre eigenen Lizenzen; diese Beschränkungen entziehen keine direkt von ihren Autoren gewährten Rechte. Rechte an fremder Firmware, Marken oder Grafiken werden nicht eingeräumt.
+
+Community regelt die gewöhnliche Nutzung. DSL Developers 1.1 ergänzt sie für Änderungen und PR-Arbeit und hat für ausdrücklich zusätzlich eingeräumte Rechte Vorrang. CLA 1.1 regelt gesondert Beiträge. DSL OEM erteilt keine Lizenz, sondern beschreibt eine mögliche gesonderte Vereinbarung.
+
+2. Erlaubte Nutzung
+
+Wer eine Kopie rechtmäßig erhält, darf kostenlos:
+- das Programm zur Tastaturkonfiguration herunterladen, installieren, ausführen und privat sowie bei der Arbeit und beruflich nutzen, auf Geräten mit berechtigtem Zugang, auch auf einem Arbeitgebercomputer;
+- erforderliche Kopien einschließlich Installations- und Sicherungskopien erstellen und aufbewahren, den Code lesen und unverändert kompilieren;
+- Tastenbelegungen, RGB, Makros, Key Priority, Profile, Sprache und andere angebotene Einstellungen ändern, speichern, importieren und exportieren;
+- Fehler und Vorschläge melden und Links zum Repository und offiziellen Veröffentlichungen teilen.
+
+Die Lizenz ist nicht ausschließlich und weltweit. Ihre beabsichtigte Dauer umfasst die Dauer der entsprechenden wirtschaftlichen Urheberrechte unter Beachtung zwingender Vorschriften zu Laufzeit und Kündigung sowie Abschnitt 6.
+
+Tastaturkonfiguration und eigene Makros sind keine Programmänderungen. Zeitersparnis oder Unterstützung bezahlter Arbeit durch Tastaturnutzung erfordern keine weitere Erlaubnis oder Gebühr. Dies gilt auch für Unternehmensmitarbeiter, erlaubt jedoch nicht, das Programm selbst Kunden als Teil eines eigenen Produkts oder einer Dienstleistung anzubieten.
+
+Rechte an Nutzerdaten werden nicht auf den Rechteinhaber übertragen. Profile und Makros dürfen im Umfang der eigenen Inhaltsrechte zu eigenen Bedingungen geteilt werden; diese Lizenz gewährt keine Rechte an darin enthaltenen fremden Inhalten. Konto und Onlineaktivierung sind nicht erforderlich. Die Grundkonfiguration funktioniert offline.
+
+3. Zusätzlich erlaubnispflichtige Handlungen
+
+Außerhalb der Abschnitte 2 und 4 und DSL Developers wird keine Erlaubnis erteilt für:
+- Änderungen an Code oder Binärdateien und abgeleitete Versionen;
+- Verbreitung des Programms oder abgeleiteter Versionen in Quell- oder Binärform, auch kostenlose eigenständige Veröffentlichungen und Installationskopien in externen Kanälen;
+- Verkauf, entgeltliche Bereitstellung, Unterlizenzierung oder Einbindung des Codes oder der Dateien in angebotene Produkte, Dienstleistungen oder Hardwarepakete.
+
+„Kommerzielle Integration“ umfasst insbesondere die Einbindung von Programmcode oder Dateien in ein angebotenes Produkt oder eine Dienstleistung, nicht die bloße Tastaturkonfiguration während der Arbeit. Ein Zusammenhang zwischen Nutzung und Verdienst allein verbietet keine Nutzung nach Abschnitt 2.
+
+Weitergehende Rechte erfordern eine gesonderte ausdrückliche, schriftlich festgehaltene Vereinbarung mit dem Rechteinhaber in der jeweils gesetzlich erforderlichen Form. Schweigen, Repositoryzugang, Download oder Kooperationsgespräche sind keine solche zusätzliche Erlaubnis.
+
+Rechts-, Lizenz- und Herkunftshinweise sind beizubehalten. Eigene Veröffentlichungen dürfen nicht als offiziell dargestellt und eine Herstellerzustimmung darf ohne entsprechende Grundlage nicht behauptet werden.
+
+4. Gesetzliche Rechte und frühere Kopien
+
+Zwingende Rechte einschließlich erlaubter Untersuchung, Kopien und Interoperabilität sowie Rechte zum Ansehen und Forken öffentlicher Inhalte nach geltenden GitHub-Bedingungen bleiben unberührt. Unabhängige Entwicklung ohne Verletzung von Programmrechten ist nicht untersagt.
+
+Version 1.1 widerruft oder ersetzt nicht automatisch wirksam erlangte Rechte an früheren Kopien nach DSL 1.0 oder Personal and Noncommercial License. Neue Bedingungen ändern nicht automatisch die Lizenz einer bestehenden Kopie. Rechte an älteren Kopien umfassen nicht automatisch spätere Änderungen. Die veröffentlichten DSL-1.0-Texte sind unter licenses/archive/1.0 im Repository erhalten.
+
+5. Gewährleistung und Haftung
+
+Das Programm wird im vorliegenden Zustand ohne freiwillige Garantien oder Verpflichtung zu dauerhafter Unterstützung bereitgestellt. Soweit gesetzlich zulässig, schließen Autoren und Rechteinhaber die Haftung für Nutzungsschäden einschließlich Verlust von Einstellungen oder Daten und Gerätefehlfunktionen aus.
+
+Vorsätzlich verursachte Schäden sowie zwingende Haftung, Verbraucherrechte und andere nicht abdingbare Rechte bleiben unberührt. Kompatibilität mit jedem Gerät oder jeder Firmware wird nicht garantiert.
+
+6. Verstöße, Recht und Sprache
+
+Bei wesentlichem Verstoß darf der Rechteinhaber die Erlaubnis beenden, wenn der Verstoß nicht innerhalb von 7 Kalendertagen nach Zugang einer Abhilfeaufforderung beseitigt wird. Bei vorsätzlichem schwerwiegendem Verstoß ist eine sofortige Beendigung im gesetzlichen Rahmen möglich.
+
+Dies betrifft den verletzenden Empfänger, nicht andere Nutzer. Gesetzliche Rechte und wirksam auf anderer Grundlage erlangte Rechte an älteren Kopien bleiben unberührt. Es werden keine automatische Geldstrafe und keine strafrechtliche Verantwortlichkeit festgelegt.
+
+Es gilt polnisches Recht unter Wahrung zwingenden Schutzes des Empfängers. Unwirksamkeit einzelner Bestimmungen berührt die übrigen nicht. Soweit gesetzlich zulässig, ist die polnische Fassung maßgeblich; Übersetzungen dienen dem Verständnis. Nicht eingeräumte Rechte bleiben vorbehalten. Dies ist Source Available, nicht Open Source nach OSI.
+
+Kontakt: https://github.com/gniewkooo.

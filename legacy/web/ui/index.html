@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dark Project ALU87B Delta</title>
+<link rel="stylesheet" href="style.css">
+<script defer src="matrix.js"></script>
+<script defer src="controls.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><span class="brand">DARK PROJECT</span><span id="state" role="status"></span><div id="actions"></div></header>
+<div id="layout">
+<main>
+<div id="heading"></div>
+<div id="stage"><div id="keyboard" class="board"></div></div>
+<section id="panel"></section>
+</main>
+<aside>
+<div class="sidehead">Keyboard<div id="files"></div></div>
+<div id="mini" class="board" aria-hidden="true"></div>
+<div class="model">ALU87B</div>
+<div id="profiles"><span>Current Profile</span><div id="profile"></div></div>
+<div id="tools"><span>Tools</span><nav></nav></div>
+</aside>
+</div>
+<div id="toast" role="status" hidden></div>
+<input type="file" id="backup" accept=".delta" hidden>
+</body>
+</html>

@@ -1,0 +1,25 @@
+@echo off
+setlocal
+cd /d "%~dp0" || exit /b 1
+if not exist "bin\DeltaUI.exe" (
+  echo Run build.cmd before building the installer.
+  exit /b 1
+)
+where cl >nul 2>nul || (
+  echo Run this script from the x64 Native Tools Command Prompt for Visual Studio.
+  exit /b 1
+)
+where makensis >nul 2>nul || (
+  echo Add NSIS 3.11 or newer to PATH.
+  exit /b 1
+)
+if not exist "%VCToolsInstallDir%bin\Hostx64\x86\cl.exe" (
+  echo Visual Studio x64-hosted x86 C++ tools are required for the installer plugin.
+  exit /b 1
+)
+rem The standard Windows NSIS package uses an x86 installer host for x64 apps too.
+rem Select both the compiler and libraries explicitly, even in an x64 prompt.
+set "LIB=%VCToolsInstallDir%lib\x86;%WindowsSdkDir%Lib\%WindowsSDKVersion%um\x86;%WindowsSdkDir%Lib\%WindowsSDKVersion%ucrt\x86"
+"%VCToolsInstallDir%bin\Hostx64\x86\cl.exe" /nologo /O2 /MT /LD /Fo"bin\LicenseScroll.obj" "installer\LicenseScroll.c" /link /MACHINE:X86 /EXPORT:Watch /OUT:"bin\LicenseScroll.dll" /IMPLIB:"bin\LicenseScroll.lib" user32.lib || exit /b 1
+makensis /WX "installer\DeltaUI-Setup.nsi" || exit /b 1
+echo Built bin\DeltaUI-Setup.exe

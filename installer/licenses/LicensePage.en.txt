@@ -1,0 +1,61 @@
+﻿DSL Community — version 1.1
+
+Copyright (c) 2026 Gniewomir Makowski, solely to the extent of the rights he holds.
+English translation of licenses/Community.md. The Polish version controls to the extent permitted by law.
+
+1. Subject and priority of terms
+
+“Program” means original DeltaUI code, binaries and documentation supplied with this license version. “Rights Holder” means Gniewomir Makowski to the extent of rights he may license. This license does not cover rights he does not hold.
+
+Third-party components and materials retain their own licenses; these restrictions do not remove permissions granted directly by their authors. No rights to third-party firmware, trademarks or artwork are granted.
+
+Community governs ordinary use. DSL Developers 1.1 supplements it for modification and PR work and takes priority for its expressly granted additional permissions. CLA 1.1 separately governs contributed material. DSL OEM grants no license: it describes a possible separate agreement.
+
+2. Permitted use
+
+Anyone who lawfully obtains a copy may, free of charge:
+- download, install, run and use the Program to configure a keyboard, privately, at work and professionally, on devices they are authorized to access, including an employer’s computer;
+- make and retain copies necessary for that use, including installation and backup copies, read the code and compile it without modifications;
+- change key assignments, RGB, macros, Key Priority, profiles, language and other settings offered by the Program, and save, import and export them;
+- report bugs and suggestions and share links to the repository and official releases.
+
+This is a nonexclusive worldwide license. Its intended duration is the duration of the relevant economic copyrights, subject to mandatory rules on license duration and termination and section 6.
+
+Configuring a keyboard and creating one's own macros are not modification of the Program. Saving time or assisting paid work by using a keyboard requires no further permission or fees. This includes use by company employees but does not permit offering the Program itself to customers as part of one's product or service.
+
+No rights in user data are transferred to the Rights Holder. Profiles and macros may be shared on the user’s own terms to the extent of rights in their content; this license grants no rights to third-party content placed in such files. Use requires no account or online activation. Basic configuration works offline.
+
+3. Actions requiring further permission
+
+Outside sections 2 and 4 and DSL Developers, no permission is granted to:
+- modify Program code or binaries or create derivative versions;
+- distribute the Program or derivative versions, including free independent releases and installer copies in external channels, in source or binary form;
+- sell, provide for payment, sublicense the Program or include its code or binaries in products, services or hardware packages offered to recipients.
+
+“Commercial integration” includes bundling Program code or files into a product or service offered to recipients, rather than merely using it to configure a keyboard while working. A connection between use and earnings alone is not grounds to prohibit use allowed by section 2.
+
+Permissions beyond these licenses require a separate express arrangement with the Rights Holder, recorded in writing and in any form required by law for the relevant act. Silence, repository access, downloading a file or discussing cooperation is not such additional permission.
+
+Preserve rights, license and origin notices. Do not represent an independent release as official or imply a hardware manufacturer’s approval without an appropriate basis.
+
+4. Statutory rights and earlier copies
+
+Mandatory rights, including permitted study, copying and interoperability, and rights to view and fork public content granted by applicable GitHub terms remain unaffected. Independent creation that does not infringe Program rights is not prohibited.
+
+Version 1.1 does not revoke or automatically replace rights validly obtained for earlier copies under DSL 1.0 or the Personal and Noncommercial License. New terms do not automatically change an existing copy’s license. Rights to older copies do not automatically cover later changes. Published DSL 1.0 texts are preserved in licenses/archive/1.0 in the repository.
+
+5. Warranty and liability
+
+The Program is provided as is, without voluntary warranties or an obligation of continuing support. To the extent permitted by law, authors and rights holders exclude liability for use-related damage, including lost configuration or data and device malfunction.
+
+These exclusions do not cover intentional damage or liability, consumer rights or other rights that cannot be excluded by law. Compatibility with every device or firmware is not guaranteed.
+
+6. Breach, law and language
+
+For material breach the Rights Holder may terminate permission under this license if it is not remedied within 7 calendar days following delivery of a notice to remedy. Intentional serious breach may justify immediate termination, within the limits of law.
+
+Termination concerns the recipient in breach, not other users. Statutory rights and rights validly obtained to older copies under other terms remain unaffected. It does not impose an automatic financial penalty or establish criminal liability.
+
+Polish law applies while preserving mandatory protection available to the recipient. An unenforceable provision does not invalidate the remainder. The Polish version controls to the extent permitted by law; translations assist understanding. All ungranted rights are reserved. This is Source Available, not OSI Open Source.
+
+Contact for additional permissions: https://github.com/gniewkooo.

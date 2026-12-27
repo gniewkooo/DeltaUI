@@ -1,0 +1,38 @@
+name: Windows build
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: windows-latest
+    strategy:
+      matrix:
+        features: ["", "--features custom-keyboard"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - run: cargo test --locked ${{ matrix.features }}
+      - run: cargo build --locked --release ${{ matrix.features }}
+      - name: Install NSIS for the standard installer check
+        if: matrix.features == ''
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) NSIS | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Build the standard installer without publishing
+        if: matrix.features == ''
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path bin -Force | Out-Null
+          Copy-Item target/release/DeltaUI.exe bin/DeltaUI.exe
+          $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $installation) { throw 'Visual Studio x64 C++ Build Tools were not found.' }
+          $env:DELTA_VSDEV = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
+          cmd.exe /d /c 'call "%DELTA_VSDEV%" -arch=x64 -host_arch=x64 && call build-installer.cmd'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

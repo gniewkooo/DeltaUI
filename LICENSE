@@ -1,0 +1,51 @@
+DeltaUI Software License (DSL) — wersja 1.1
+
+Copyright (c) 2026 Gniewomir Makowski, w zakresie przysługujących mu praw.
+Współtwórcy zachowują prawa do swojego wkładu. Komponenty osób trzecich
+zachowują własne licencje i oznaczenia.
+
+Ten plik wskazuje obowiązujące warunki udostępnienia oryginalnych materiałów
+DeltaUI dołączonych do tego zestawu. Pełne teksty stanowiące jego część są
+zawarte w katalogu licenses, zarówno w repozytorium, jak i w instalacji:
+
+1. DSL Community 1.1 — licenses/Community.md
+   Nieodpłatne korzystanie z aplikacji do konfiguracji klawiatury, również
+   w pracy i działalności zawodowej. Konfiguracja profili, RGB i makr jest
+   zwykłym korzystaniem i nie wymaga dodatkowej zgody.
+
+2. DSL Developers 1.1 — licenses/Developers.md
+   Dodatkowe uprawnienia do niekomercyjnego modyfikowania i testowania
+   programu do własnego użytku oraz zgłaszania PR. Niezależne wydania wymagają
+   osobnej zgody. Integracja wkładu na warunkach opisanych w tym dokumencie
+   wymaga osobnej akceptacji DSL CLA 1.1, bez przeniesienia praw autorskich.
+   Pełne warunki wkładu: licenses/CLA.md.
+
+3. DSL CLA 1.1 — licenses/CLA.md
+   Odrębna licencja dotycząca wskazanego wkładu, z wyraźną zgodą na dalsze
+   licencjonowanie w DeltaUI, w tym w umowach OEM. Nie obejmuje innych ani
+   przyszłych nieprzekazanych materiałów autora.
+
+4. DSL OEM — licenses/OEM.md
+   Niewiążące ramy rozmów o współpracy z producentem lub dystrybutorem,
+   np. Dark Project. Nie jest to udzielona licencja ani zawarta umowa.
+   Sprzedaż lub odpłatne udostępnianie aplikacji, dystrybucja, włączanie
+   jej do komercyjnych produktów lub usług i niezależne wydania wymagają
+   osobnego pisemnego uzgodnienia w zakresie nieobjętym inną skutecznie
+   udzieloną zgodą. Nie dotyczy to zwykłego używania do konfiguracji
+   klawiatury w pracy lub działalności zawodowej.
+
+Dokumenty Community i Developers 1.1 są obowiązującymi warunkami tego zestawu,
+a nie projektami roboczymi. CLA 1.1 wymaga osobnego oświadczenia dla wkładu.
+Uprawnienia Developers uzupełniają Community w wyraźnie wskazanym zakresie. Nie wymagają indywidualnej rejestracji.
+Szczegóły, ograniczenia i zasady odpowiedzialności określają pełne teksty.
+
+Nie cofa się praw skutecznie udzielonych do wcześniejszych kopii, w tym na
+podstawie DSL 1.0 lub Personal and Noncommercial License. Teksty DSL 1.0
+zachowano w licenses/archive/1.0 repozytorium. Nowe warunki nie zastępują
+automatycznie wcześniejszych licencji ani wcześniej przyjętego CLA.
+Samo opublikowanie źródeł nie udziela dodatkowych uprawnień. Bezwzględnie obowiązujące prawa oraz
+uprawnienia wynikające z warunków GitHuba pozostają nienaruszone.
+
+Wersja polska jest rozstrzygająca w granicach dopuszczalnych przez prawo.
+Jest to oprogramowanie Source Available, nie Open Source według OSI.
+Kontakt: https://github.com/gniewkooo.

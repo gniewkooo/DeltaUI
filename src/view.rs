@@ -1,0 +1,1623 @@
+use crate::i18n::{message, tr};
+use crate::{draw::*, matrix::*, model::*, win::GetKeyState};
+use Act::*;
+const ICONS: [&str; 6] = ["\u{e80f}", "cube", "sun", "macro", "snap", "\u{e713}"];
+const ASSIGN: [&str; 8] = [
+    "\u{e9e9}", "\u{e765}", "\u{e962}", "\u{e713}", "\u{e768}", "\u{e8c8}", "\u{e80a}", "\u{e738}",
+];
+const TIPS: [&str; 8] = [
+    "Default",
+    "Keyboard",
+    "Mouse",
+    "Assign macro",
+    "Media",
+    "Shortcut",
+    "Functions",
+    "Disable key",
+];
+// Round a small triangular core by the same radius on all three sides.
+fn key_arrow(d: &mut Surface, text: R, size: f32, key: usize, color: Color) {
+    let radius = (size * 0.14).max(0.8);
+    let half = size * 0.41 - radius;
+    let cx = text.cx();
+    let cy = text.cy();
+    let bounds = r(cx - size / 2., cy - size / 2., size, size).px();
+    let (w, h) = (d.w, d.h);
+    let pixels = d.pixels();
+    for y in bounds.top.max(0)..bounds.bottom.min(h) {
+        for x in bounds.left.max(0)..bounds.right.min(w) {
+            let dx = x as f32 + 0.5 - cx;
+            let dy = y as f32 + 0.5 - cy;
+            let (u, v) = match key {
+                76 => (dx.abs(), dy),
+                82 => (dy.abs(), -dx),
+                89 => (dy.abs(), dx),
+                _ => (dx.abs(), -dy),
+            };
+            let v = v + half;
+            let t = ((u + 2. * v) / 5.).clamp(0., half);
+            let dist = if u <= half && v >= 2. * u {
+                (v - 2. * half).max(0.)
+            } else {
+                ((u - t).powi(2) + (v - 2. * t).powi(2)).sqrt()
+            };
+            let p = &mut pixels[(y * w + x) as usize];
+            *p = mix(*p, color, radius + 0.5 - dist);
+        }
+    }
+}
+
+// Draw spill on the plate before any caps, so adjacent lights stay underneath.
+fn key_glow(d: &mut Surface, cap: R, color: Color, brightness: f32) {
+    let spread = cap.h * 0.18;
+    let bounds = cap.inset(-spread).px();
+    let (w, h) = (d.w, d.h);
+    let pixels = d.pixels();
+    for y in bounds.top.max(0)..bounds.bottom.min(h) {
+        let dy = ((y as f32 + 0.5 - cap.cy()).abs() - cap.h * 0.43).max(0.);
+        let north = ((cap.bottom() - y as f32 - 0.5) / cap.h).clamp(0., 1.);
+        for x in bounds.left.max(0)..bounds.right.min(w) {
+            let dx = ((x as f32 + 0.5 - cap.cx()).abs() - cap.w * 0.5 + cap.h * 0.07).max(0.);
+            if dx == 0. && dy == 0. {
+                continue;
+            }
+            let fade = (1. - (dx * dx + dy * dy).sqrt() / spread).max(0.);
+            let p = &mut pixels[(y * w + x) as usize];
+            *p = mix(*p, color, brightness * (0.65 + 0.35 * north) * fade * fade);
+        }
+    }
+}
+
+// Align the gaps to whole pixels and smooth only the sloping edges.
+fn key_legend(d: &mut Surface, text: R, font_size: f32, windows: bool, ink: Color) {
+    // Match the visible height of the adjacent lettering, excluding font padding.
+    let size = (font_size * 0.75).round() as i32;
+    let left = (text.cx() - size as f32 * 0.5).round() as i32;
+    let top = (text.cy() - size as f32 * 0.5).round() as i32;
+    let gap = (size / 8).max(1);
+    let split = (size - gap) / 2;
+    let (w, h) = (d.w, d.h);
+    let pixels = d.pixels();
+    for y in top.max(0)..(top + size).min(h) {
+        for x in left.max(0)..(left + size).min(w) {
+            let (i, j) = (x - left, y - top);
+            let coverage = if windows {
+                let seam = ((size - gap) * 4 + 4) / 9;
+                if (seam..seam + gap).contains(&i) || (split..split + gap).contains(&j) {
+                    continue;
+                }
+                let inset = (size as f32 - i as f32 - 0.5) * 0.115;
+                ((j.min(size - 1 - j) + 1) as f32 - inset).clamp(0., 1.)
+            } else {
+                // Open menu outline, two rows and a pointer aimed up-left.
+                let mut hits = 0;
+                for sy in 0..4 {
+                    for sx in 0..4 {
+                        let scale = 9. / size as f32;
+                        let u = (i as f32 + (sx as f32 + 0.5) / 4.) * scale;
+                        let v = (j as f32 + (sy as f32 + 0.5) / 4.) * scale;
+                        let menu = u < 1.15 || (v < 1.15 && u < 7.)
+                            || (u >= 5.85 && u < 7. && v < 2.25)
+                            || (u < 5.8 && v >= 7.85)
+                            || (u < 4. && ((2.65..3.75).contains(&v) || (5.2..6.3).contains(&v)));
+                        let tip = u - 5.;
+                        let dy = v - 3.;
+                        let pointer = dy >= tip * 0.19 && tip >= dy * 0.19
+                            && (tip + dy <= 3.6 || ((tip - dy).abs() <= 0.95 && tip + dy <= 7.));
+                        hits += (menu || pointer) as u32;
+                    }
+                }
+                hits as f32 / 16.
+            };
+            let pixel = &mut pixels[(y * w + x) as usize];
+            *pixel = mix(*pixel, ink, coverage);
+        }
+    }
+}
+
+fn symbol(d: &mut Surface, b: R, name: &str, c: Color) {
+    let s = b.w / 24.;
+    let t = (s * 1.6).max(1.);
+    let line = |d: &mut Surface, x: f32, y: f32, u: f32, v: f32| {
+        d.line(b.x + x * s, b.y + y * s, b.x + u * s, b.y + v * s, t, c)
+    };
+    match name {
+        "close" => {
+            line(d, 5., 5., 19., 19.);
+            line(d, 19., 5., 5., 19.);
+        }
+        "cube" => {
+            for [x, y, a, z] in [
+                [5, 5, 14, 2],
+                [14, 2, 20, 7],
+                [20, 7, 22, 16],
+                [22, 16, 11, 22],
+                [11, 22, 2, 14],
+                [2, 14, 5, 5],
+                [5, 5, 12, 11],
+                [12, 11, 20, 7],
+                [12, 11, 11, 22],
+                [14, 2, 12, 11],
+            ] {
+                line(d, x as f32, y as f32, a as f32, z as f32)
+            }
+        }
+        "sun" => {
+            for i in 0..8 {
+                let (a, b) = (i as f32 * std::f32::consts::FRAC_PI_4).sin_cos();
+                line(d, 12. + a * 9., 12. + b * 9., 12. + a * 11., 12. + b * 11.)
+            }
+            for i in 0..24 {
+                let (a, b) = (i as f32 * std::f32::consts::PI / 12.).sin_cos();
+                let (x, y) = ((i + 1) as f32 * std::f32::consts::PI / 12.).sin_cos();
+                line(
+                    d,
+                    12. + a * 5.8,
+                    12. + b * 5.8,
+                    12. + x * 5.8,
+                    12. + y * 5.8,
+                )
+            }
+        }
+        "macro" => {
+            for [x, y, a, z] in [
+                [2, 4, 16, 4],
+                [16, 4, 16, 20],
+                [16, 20, 2, 20],
+                [2, 20, 2, 4],
+                [16, 10, 22, 7],
+                [22, 7, 22, 17],
+                [16, 14, 22, 17],
+            ] {
+                line(d, x as f32, y as f32, a as f32, z as f32)
+            }
+            d.text(r(b.x, b.y, 18. * s, b.h), "M", 11. * s, c, true, false)
+        }
+        "snap" => {
+            for [x, y, a, z] in [
+                [4, 2, 20, 2],
+                [22, 4, 22, 20],
+                [4, 22, 20, 22],
+                [2, 4, 2, 20],
+                [2, 4, 4, 2],
+                [20, 2, 22, 4],
+                [2, 20, 4, 22],
+                [20, 22, 22, 20],
+            ] {
+                line(d, x as f32, y as f32, a as f32, z as f32)
+            }
+            for (x, y) in [(7., 10.), (12., 15.), (17., 8.)] {
+                line(d, x, 6., x, 18.);
+                line(d, x - 1., y, x + 1., y)
+            }
+        }
+        "import" | "export" => {
+            for [x, y, a, z] in [
+                [22, 6, 22, 4],
+                [22, 4, 20, 2],
+                [20, 2, 4, 2],
+                [4, 2, 2, 4],
+                [2, 4, 2, 20],
+                [2, 20, 4, 22],
+                [4, 22, 20, 22],
+                [20, 22, 22, 20],
+                [22, 20, 22, 18],
+                [10, 12, 23, 12],
+            ] {
+                line(d, x as f32, y as f32, a as f32, z as f32)
+            }
+            let (x, u) = if name == "import" {
+                (10., 14.)
+            } else {
+                (23., 19.)
+            };
+            line(d, x, 12., u, 8.);
+            line(d, x, 12., u, 16.);
+        }
+        _ => d.write(b, name, b.h * 0.88, c, true, 1),
+    }
+}
+pub fn options(list: List) -> Vec<String> {
+    let strings = |s: &[&str]| s.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+    match list {
+        List::Profile => (1..=3).map(|p| message("Profile {}", &[&p])).collect(),
+        List::Effect => strings(&EFFECTS),
+        List::Palette => (1..=5).map(|n| format!("Cust{n}")).collect(),
+        List::Speed => strings(&["100%", "75%", "50%", "25%", "0%"]),
+        List::Slot | List::AssignMacro => (1..=10).map(|n| message("Macro {}", &[&n])).collect(),
+        List::Repeat => strings(&["No Repeat", "Repeat count", "While pressed", "Toggle"]),
+        List::Shortcut | List::MacroKey => KEYS
+            .iter()
+            .filter(|k| CODES[k.id] != 0)
+            .map(|k| LABELS[k.id].to_string())
+            .collect(),
+        List::Mode => strings(&["Edit", "Insert", "Append", "Delete"]),
+        List::Action => strings(&["Keyboard", "Mice"]),
+        List::Direction => strings(&["Key down", "Key up"]),
+        List::Mouse => strings(&MOUSE),
+        List::Priority(_) => strings(&[
+            "Last input Priority",
+            "First key Priority",
+            "Second key Priority",
+            "Neutral",
+        ]),
+        List::Language => crate::settings::LANGUAGES.map(str::to_owned).to_vec(),
+        List::Poll => strings(&["125 Hz", "250 Hz", "500 Hz", "1000 Hz"]),
+        List::Debounce => strings(&["0 ms", "2 ms", "8 ms", "12 ms"]),
+    }
+}
+pub fn key_at(n: usize) -> usize {
+    KEYS.iter()
+        .filter(|k| CODES[k.id] != 0)
+        .nth(n)
+        .map_or(9, |k| k.id)
+}
+impl App {
+    pub fn index(&self, list: List) -> usize {
+        let cfg = &self.profile.blocks[0];
+        let pos = |n| {
+            KEYS.iter()
+                .filter(|k| CODES[k.id] != 0)
+                .position(|k| k.id == n)
+                .unwrap_or(0)
+        };
+        match list {
+            List::Profile => self.profile.p as usize - 1,
+            List::Effect => cfg[9] as usize,
+            List::Palette => self.scheme,
+            List::Speed => cfg[24 + cfg[9] as usize].clamp(1, 5) as usize - 1,
+            List::Slot => self.slot,
+            List::AssignMacro => self.assigned,
+            List::Repeat => match self.repeats {
+                1 => 0,
+                0 => 2,
+                256 => 3,
+                _ => 1,
+            },
+            List::Shortcut => pos(self.shortcut),
+            List::MacroKey => pos(self.macro_key),
+            List::Mode => self.edit_mode,
+            List::Action => self.mouse as usize,
+            List::Direction => self.direction,
+            List::Mouse => self.mouse_id,
+            List::Priority(i) => self.pairs[i][0] as usize,
+            List::Poll => self.settings.rate.saturating_sub(1) as usize,
+            List::Debounce => self.settings.debounce as usize,
+            List::Language => self.settings.language,
+        }
+    }
+    fn hit(&mut self, b: R, act: Act, tip: &str) {
+        self.hits.push(Hit {
+            rect: b,
+            act,
+            tip: tip.into(),
+        });
+    }
+    fn icon(
+        &mut self,
+        d: &mut Surface,
+        b: R,
+        act: Act,
+        name: &str,
+        tip: &str,
+        on: bool,
+        plain: bool,
+    ) {
+        let hover = self.hover == Some(act);
+        if !plain || on || hover {
+            d.round(
+                b,
+                b.w * 0.14,
+                if on {
+                    BLUE
+                } else if hover {
+                    0x3b3e45
+                } else {
+                    0x292a2c
+                },
+            );
+        }
+        let color = if on || hover {
+            WHITE
+        } else if matches!(act, Import | Export) {
+            0x6577de
+        } else {
+            0x808188
+        };
+        symbol(
+            d,
+            b.inset(b.w * if plain { 0.12 } else { 0.21 }),
+            name,
+            color,
+        );
+        self.hit(b, act, tip)
+    }
+    fn button(&mut self, d: &mut Surface, b: R, act: Act, label: &str, on: bool) {
+        let c = if self.page == 5 {
+            match (on, self.hover == Some(act)) {
+                (_, true) => 0x383a3d,
+                (true, false) => 0x2d3034,
+                (false, false) => 0x252628,
+            }
+        } else if on {
+            BLUE
+        } else if self.hover == Some(act) {
+            0x777779
+        } else {
+            BTN
+        };
+        d.round(b, (9. * self.s).min(b.h / 4.), c);
+        let label = tr(label);
+        let size = (16. * self.s)
+            .min(b.h * 0.55)
+            .min(b.w / (label.chars().count().max(1) as f32 * 0.57))
+            .max(9.);
+        d.text(b, label, size, WHITE, true, false);
+        self.hit(b, act, "");
+    }
+    fn select(&mut self, d: &mut Surface, b: R, list: List) {
+        let vals = options(list);
+        let i = self.index(list);
+        let s = self.s;
+        let active = self.hover == Some(Select(list))
+            || self
+                .popup
+                .as_ref()
+                .is_some_and(|p| p.list == list && !p.closing);
+        let profile = list == List::Profile;
+        let color = if matches!(list,List::Priority(k) if k==self.group) {
+            BLUE
+        } else if profile {
+            0x141414
+        } else {
+            0x020202
+        };
+        d.frame(
+            b,
+            4. * s,
+            if profile { 2. * s } else { 1. },
+            if active {
+                0xaaaaaa
+            } else if profile {
+                0x494949
+            } else {
+                0x69696b
+            },
+            color,
+        );
+        let size = match list {
+            List::Slot => 21.,
+            List::Priority(_) | List::Repeat | List::AssignMacro => 14.,
+            _ => 16.,
+        } * s;
+        let text = vals.get(i).map_or("—", String::as_str);
+        let gap = if profile { 39. * s } else { 22. * s };
+        d.text(
+            r(b.x + 9. * s, b.y, b.w - gap - 19. * s, b.h),
+            text,
+            size,
+            WHITE,
+            false,
+            !profile,
+        );
+        let cx = b.right() - gap;
+        let y = b.cy();
+        for j in 0..(8. * s).round() as i32 {
+            let w = (8. * s - j as f32).max(1.);
+            d.fill(
+                r(cx - w, y - 3. * s + j as f32, w * 2., 1.),
+                if active { 0xdadada } else { 0x808080 },
+            )
+        }
+        self.hit(b, Select(list), "");
+    }
+    fn number(&mut self, d: &mut Surface, b: R, n: Number, value: u16) {
+        let editing = self.input.as_ref().filter(|p| p.0 == n);
+        let text = editing
+            .map(|p| format!("{}|", p.1))
+            .unwrap_or_else(|| value.to_string());
+        d.frame(
+            b,
+            3. * self.s,
+            1.,
+            if editing.is_some() { BLUE } else { 0x484848 },
+            0x070707,
+        );
+        d.text(b, &text, 16. * self.s, WHITE, true, false);
+        self.hit(b, Num(n), "Type a number");
+    }
+    fn board(&mut self, d: &mut Surface, b: R, mini: bool) {
+        if !mini {
+            self.board_bounds = b;
+        }
+        let unit = b.w / 19.44;
+        d.shade(b, unit * 0.78, |x, y| {
+            let e = (x.min(1. - x) * 19.44).min(y.min(1. - y) * 7.48);
+            mix(0xd7dce1, 0xe1e6eb, (0.28 - e) * 2.5)
+        });
+        let cfg = &self.profile.blocks[0];
+        let effect = cfg[9] as usize;
+        let brightness = self.brightness_percent[effect] as f32 / 100.;
+        let multicolor = effect != 14 && cfg[38 + effect] == 8;
+        let rgb_keyboard = self.rgb_keyboard();
+        let caps = KEYS.map(|k| {
+            let cap = r(
+                b.x + (0.62 + k.x) * unit,
+                b.y + (0.61 + k.y) * unit,
+                k.w * unit,
+                unit,
+            );
+            let rgb = if multicolor {
+                crate::lighting::preview_rgb(hue((k.x + k.w * 0.5) / 18.25 + 0.72))
+            } else {
+                rgb_keyboard[k.id]
+            };
+            let light = if rgb == 0 { 0. } else { brightness };
+            if light > 0. {
+                key_glow(d, cap, rgb, light);
+            }
+            (k, cap, rgb, light)
+        });
+        for (k, cap, rgb, light) in caps {
+            let i = k.id;
+            let white =
+                k.w > 1. && i != 29 || k.x > 15. || i == 0 || k.y == 0. && k.x > 6. && k.x < 11.;
+            d.shade(cap, unit * 0.085, |x, y| {
+                let center = 1. - (2. * x - 1.).abs();
+                mix(0x383838, rgb, light * (0.73 + (1. - y) * 0.26 + center * 0.12))
+            });
+            let mut inside = cap.inset((unit * 0.037).round().max(1.));
+            let base = if white { 0xe1e6eb } else { 0xcacaca };
+            let ink = if light > 0. { rgb } else { 0x48484a };
+            if !mini {
+                let paired = self.page == 4
+                    && CODES[i] != 0
+                    && self
+                        .pairs
+                        .get(self.group)
+                        .is_some_and(|g| g[1..].contains(&CODES[i]));
+                let selected = self.hover == Some(Key(i))
+                    || self.selected == Some(i) && self.page == 1
+                    || self.page == 2
+                        && self.profile.blocks[0][9] == 14
+                        && self
+                            .lighting_keys
+                            .as_ref()
+                            .map_or(self.selected == Some(i), |keys| keys[i]);
+                if self.held[i] || selected || paired {
+                    let border = if self.held[i] {
+                        0x1895ed
+                    } else if selected {
+                        BLUE
+                    } else {
+                        0x248461
+                    };
+                    d.round(inside, unit * 0.10, border);
+                    inside = inside.inset((unit * 0.045).round().max(1.));
+                }
+                self.hit(cap, Key(i), if multicolor { "" } else { LABELS[i] });
+            }
+            // Neutral bevel, measured in pixels so wide caps have the same edges.
+            d.shade(inside, unit * 0.10, |x, y| {
+                let edge = (x.min(1. - x) * inside.w).min(y.min(1. - y) * inside.h);
+                let shadow = (1. - edge / (unit * 0.095)).max(0.);
+                mix(base, 0x333333, 0.14 * shadow * shadow)
+            });
+            let label = match i {
+                1 => "\u{60} ~",
+                7 => "1 !",
+                13 => "2 @",
+                19 => "3 #",
+                25 => "4 $",
+                31 => "5 %",
+                37 => "6 ^",
+                43 => "7 &",
+                49 => "8 *",
+                55 => "9 (",
+                61 => "0 )",
+                67 => "- _",
+                73 => "= +",
+                68 => "[ {",
+                74 => "] }",
+                80 => "\\ |",
+                63 => "; :",
+                69 => "' \"",
+                52 => ", <",
+                58 => ". >",
+                64 => "/ ?",
+                5 | 70 => "Shift",
+                11 | 83 => "Ctrl",
+                23 | 65 => "Alt",
+                _ => LABELS[i],
+            };
+            let text = r(cap.x, cap.y + unit * 0.105, cap.w, unit * 0.43);
+            if unit >= 16. {
+                let font_size = (unit * 0.24).round().max(6.);
+                match i {
+                    17 => key_legend(d, text, font_size, true, ink),
+                    76 | 82 | 89 | 95 => key_arrow(d, text, font_size, i, ink),
+                    29 | 79 => {
+                        let half = unit * if i == 29 { 0.3 } else { 0.17 };
+                        let x = text.cx() - half;
+                        let y = text.cy().floor() + 0.5;
+                        let stroke = (unit * 0.035).max(1.);
+                        d.line(x, y, x + half * 2., y, stroke, ink);
+                        if i == 79 {
+                            for sign in [-1., 1.] {
+                                d.line(x, y, x + half * 0.42, y + sign * half * 0.29, stroke, ink);
+                            }
+                        }
+                    }
+                    _ => d.write(text, label, font_size, ink, true, 700),
+                }
+            } else if !mini || i != 29 {
+                d.fill(
+                    r(text.cx() - unit * 0.11, text.cy(), unit * 0.22, 1.),
+                    ink,
+                )
+            }
+        }
+        let caps_lock = unsafe { GetKeyState(0x14) } & 1 != 0;
+        let scroll_lock = unsafe { GetKeyState(0x91) } & 1 != 0;
+        // Keep Win Lock unlit because its hardware state is unavailable.
+        for (j, active) in [caps_lock, scroll_lock, false].into_iter().enumerate() {
+            let bar = r(
+                b.x + 1.88 * unit,
+                b.y + (0.73 + j as f32 * 0.33) * unit,
+                unit * 0.46,
+                unit * 0.115,
+            );
+            if active {
+                d.round(bar.inset(-unit * 0.043), unit * 0.1, 0x7dc7ef)
+            }
+            d.round(bar, unit * 0.08, if active { 0xb3e7ff } else { 0x747474 });
+        }
+    }
+    pub fn render(&mut self, d: &mut Surface) {
+        self.hits.clear();
+        self.dirty = false;
+        let (w, h) = (d.w as f32, d.h as f32);
+        self.w = w;
+        self.h = h;
+        let compact = w < 1000.;
+        let s = (w / 1920.).min(h / 960.).clamp(0.70, 2.4);
+        self.s = s;
+        let head = (84. * s).min(h * 0.105);
+        let side = if compact { 0. } else { (w * 0.25).max(260.) };
+        let main = w - side;
+        let pad = if compact {
+            w * 0.025
+        } else if w < 1440. {
+            main * 0.045
+        } else {
+            main * 0.0722
+        };
+        let left = pad;
+        let width = main - 2. * pad;
+        let right = left + width;
+        let top = head + if compact { 58. * s } else { 0. };
+        let height = h - top;
+        let title = top + height * 0.056;
+        let size = 47. * s;
+        let panel = r(left, top + height * 0.531, width, height * 0.469 - 16. * s);
+        d.fill(r(0., 0., w, h), BG);
+        d.fill(r(0., 0., w, head), 0x18191b);
+        d.text(
+            r(23. * s, 0., 200. * s, head),
+            "DeltaUI",
+            20. * s,
+            WHITE,
+            false,
+            true,
+        );
+        let status = if self.pending.is_some() {
+            self.busy.to_string()
+        } else {
+            let mut status = if self.online() {
+                String::new()
+            } else {
+                format!("{}   ", tr("Offline preview"))
+            };
+            if self.changed() {
+                status += tr("Unsaved");
+                status += "   "
+            }
+            status + tr(&self.status)
+        };
+        d.text(
+            r(230. * s, 0., w - 445. * s, head),
+            &status,
+            14. * s,
+            if self.error { 0xffb5aa } else { 0xbcc5de },
+            true,
+            false,
+        );
+        self.icon(
+            d,
+            r(w - 165. * s, (head - 28. * s) / 2., 28. * s, 28. * s),
+            Info,
+            "\u{ea8f}",
+            "Notifications",
+            false,
+            true,
+        );
+        if self.page != 5 {
+            self.icon(
+                d,
+                r(w - 72. * s, (head - 28. * s) / 2., 28. * s, 28. * s),
+                Page(5),
+                ICONS[5],
+                "Settings",
+                false,
+                true,
+            );
+        }
+        if !compact || self.page != 5 {
+            let (px, py, pw, nx, ny, nw) = if compact {
+                d.fill(r(0., head, w, 58. * s), 0x141414);
+                (
+                    left,
+                    head + 8. * s,
+                    235. * s,
+                    right - 330. * s,
+                    head + 6. * s,
+                    330. * s,
+                )
+            } else {
+                d.fill(r(main, head, side, h - head), 0x141414);
+                let x = main + side * 0.1;
+                let sw = side * 0.8;
+                d.text(
+                    r(x, head + 14. * s, sw, 30. * s),
+                    "Keyboard",
+                    16. * s,
+                    WHITE,
+                    false,
+                    false,
+                );
+                let mw = (sw * 0.75).min(310. * s);
+                let mini = r(
+                    main + (side - mw) / 2.,
+                    head + 82. * s,
+                    mw,
+                    mw * 7.48 / 19.44,
+                );
+                self.board(d, mini, true);
+                let y = (mini.bottom() + 138. * s).min(h - 166. * s);
+                d.text(
+                    r(x, y - 42. * s, sw, 30. * s),
+                    "Current Profile",
+                    16. * s,
+                    WHITE,
+                    false,
+                    false,
+                );
+                d.text(
+                    r(x, y + 64. * s, sw, 24. * s),
+                    "Tools",
+                    16. * s,
+                    WHITE,
+                    false,
+                    false,
+                );
+                (x, y, sw, x, y + 106. * s, sw.min(334. * s))
+            };
+            for (i, (a, name, tip)) in [
+                (Import, "import", "Import"),
+                (Export, "export", "Export"),
+                (Read, "\u{e72c}", "Read from keyboard"),
+            ]
+            .iter()
+            .enumerate()
+            {
+                let x = if compact {
+                    px + pw + 24. * s
+                } else {
+                    px + pw - 110. * s
+                };
+                self.icon(
+                    d,
+                    r(x + i as f32 * 34. * s, head + 16. * s, 26. * s, 26. * s),
+                    *a,
+                    name,
+                    tip,
+                    false,
+                    true,
+                )
+            }
+            self.select(
+                d,
+                r(px, py, pw, if compact { 42. * s } else { 48. * s }),
+                List::Profile,
+            );
+            for i in 0..5 {
+                self.icon(
+                    d,
+                    r(nx + i as f32 * (nw - size) / 4., ny, size, size),
+                    Page(i),
+                    ICONS[i],
+                    PAGES[i],
+                    self.page == i,
+                    false,
+                )
+            }
+        }
+        if self.page == 5 {
+            self.board_bounds = R::default();
+            let y = head + 14. * s;
+            self.settings(d, r(left, y, width, h - y - 18. * s));
+        } else {
+            self.icon(
+                d,
+                r(left + 3. * s, title - size / 2., size, size),
+                Page(self.page),
+                ICONS[self.page],
+                PAGES[self.page],
+                true,
+                false,
+            );
+            d.text(
+                r(left + 65. * s, title - size / 2., 200. * s, size),
+                PAGES[self.page],
+                23. * s,
+                WHITE,
+                false,
+                false,
+            );
+            if self.page == 3 {
+                self.macro_view(
+                    d,
+                    r(left, top + height * 0.145, width, height * 0.51),
+                    r(left, top + height * 0.68, width, height * 0.32 - 18. * s),
+                    title,
+                )
+            } else {
+                let width_fraction = if compact {
+                    0.936
+                } else if w < 1440. {
+                    0.792
+                } else {
+                    0.66
+                };
+                let aspect = 19.44 / 7.48;
+                let center_y = top + height * 0.307;
+                let clearance = (center_y - title - size / 2.).min(panel.y - center_y);
+                let bw = (width * width_fraction).min(2. * (clearance - 10. * s) * aspect);
+                let bh = bw / aspect;
+                self.board(
+                    d,
+                    r(
+                        (main - bw) / 2. + if w >= 1440. { width * 0.1 } else { 0. },
+                        center_y - bh / 2.,
+                        bw,
+                        bh,
+                    ),
+                    false,
+                );
+                match self.page {
+                    1 => self.assignment(d, panel, title),
+                    2 => self.lighting(d, panel),
+                    4 => self.snap_view(d, panel),
+                    _ => self.settings(d, panel),
+                }
+            }
+        }
+        if let Some(selection) = &self.selection_drag {
+            if selection.moved {
+                let b = selection.rect;
+                for (x1, y1, x2, y2) in [
+                    (b.x, b.y, b.right(), b.y),
+                    (b.right(), b.y, b.right(), b.bottom()),
+                    (b.right(), b.bottom(), b.x, b.bottom()),
+                    (b.x, b.bottom(), b.x, b.y),
+                ] {
+                    d.line(x1, y1, x2, y2, 1.5 * s, BLUE);
+                }
+            }
+        }
+        if let Some(act) = self.focus {
+            if let Some(hit) = self.hits.iter().find(|h| h.act == act) {
+                let b = hit.rect;
+                d.round(r(b.x, b.bottom() + 1., b.w, 2.), 1., 0x94baff)
+            }
+        }
+        if let Some((text, anchor)) = &self.tip {
+            if let Some(Key(i)) = self.hover {
+                let rgb = self.color(i);
+                let tip = r(anchor.cx() - 83. * s, anchor.y - 44. * s, 166. * s, 38. * s);
+                d.round(tip, 6. * s, PANEL);
+                d.frame(r(tip.x + 7. * s, tip.y + 6. * s, 26. * s, 26. * s),
+                    4. * s, 1., DIM, rgb);
+                d.text(r(tip.x + 39. * s, tip.y, 122. * s, tip.h),
+                    &format!("{text}  #{rgb:06X}"), 14. * s, WHITE, true, true);
+                return;
+            }
+            let width = (text.chars().count() as f32 * 8.6 + 22.) * s;
+            let tip = r(
+                (anchor.cx() - width / 2.).clamp(2., w - width - 2.),
+                if anchor.y < 48. * s {
+                    anchor.bottom() + 5. * s
+                } else {
+                    anchor.y - 43. * s
+                },
+                width,
+                36. * s,
+            );
+            d.round(tip, 5. * s, BLUE);
+            d.text(tip, text, 16. * s, WHITE, true, false);
+        }
+    }
+
+    fn assignment(&mut self, d: &mut Surface, b: R, title: f32) {
+        let s = self.s;
+        self.button(
+            d,
+            r(b.x + 205. * s, title - 22. * s, 48. * s, 44. * s),
+            Layer,
+            "Fn1",
+            self.layer == 1,
+        );
+        self.icon(
+            d,
+            r(b.right() - 53. * s, title - 22. * s, 45. * s, 45. * s),
+            Page(2),
+            "sun",
+            "Open lighting settings",
+            false,
+            false,
+        );
+        let sample = r(b.x, b.y, b.w * 0.2, b.h);
+        let body = r(b.x + b.w * 0.22, b.y, b.w * 0.78, b.h);
+        d.round(sample, 11. * s, PANEL);
+        d.round(body, 11. * s, PANEL);
+        let key = r(sample.cx() - 40. * s, b.y + b.h * 0.07, 80. * s, 80. * s);
+        d.frame(key, 5. * s, 3. * s, 0xaaaaaa, BTN);
+        if let Some(i) = self.selected {
+            d.text(key, LABELS[i], 15. * s, WHITE, true, false);
+            d.text(
+                r(sample.x + 4., key.bottom() + 7. * s, sample.w - 8., 40. * s),
+                &description(self.binding()),
+                15. * s,
+                WHITE,
+                true,
+                false,
+            );
+        }
+        self.icon(
+            d,
+            r(
+                sample.cx() - 24. * s,
+                b.bottom() - b.h * 0.22,
+                48. * s,
+                48. * s,
+            ),
+            Save,
+            "\u{e73e}",
+            "Save changes",
+            self.changed(),
+            false,
+        );
+        let icon = (35. * s).min(b.h * 0.1);
+        for i in 0..8 {
+            self.icon(
+                d,
+                r(
+                    body.x + body.w * (i as f32 + 0.5) / 8. - icon / 2.,
+                    body.y + b.h * 0.06 - icon / 2.,
+                    icon,
+                    icon,
+                ),
+                Tab(i),
+                ASSIGN[i],
+                TIPS[i],
+                i == self.tab,
+                false,
+            )
+        }
+        let inner = r(
+            body.x + 19. * s,
+            b.y + b.h * 0.12,
+            body.w - 38. * s,
+            b.h * 0.85,
+        );
+        let (x, y, w) = (inner.x, inner.y, inner.w);
+        let fw = w * 0.235;
+        let h = 36. * s;
+        match self.tab {
+            0 if self.selected.is_some() => self.button(
+                d,
+                r(x, y + 24. * s, 190. * s, h),
+                Default,
+                "Restore default",
+                false,
+            ),
+            1 => {
+                for a in 0..2 {
+                    self.button(
+                        d,
+                        r(x + a as f32 * w * 0.135, y, w * 0.122, inner.h * 0.115),
+                        Area(a),
+                        if a == 0 { "Area 1" } else { "Area 2" },
+                        self.area == a,
+                    )
+                }
+                let step = inner.h * 0.145;
+                for k in KEYS {
+                    if (k.x >= 15.) != (self.area == 1) {
+                        continue;
+                    }
+                    let unit = w / if self.area == 0 { 15. } else { 3. };
+                    let rect = r(
+                        x + (k.x - if self.area == 1 { 15.2 } else { 0. }) * unit,
+                        y + inner.h * 0.16 + k.y.floor() * step,
+                        k.w * unit,
+                        step,
+                    )
+                    .inset(2.6 * s);
+                    let code = if k.id == 71 {
+                        1536
+                    } else {
+                        256 + CODES[k.id] as u16
+                    };
+                    let on = if self.selected.is_none() {
+                        k.id == 9
+                    } else {
+                        code == self.binding()
+                    };
+                    self.button(d, rect, Bind(code), LABELS[k.id], on);
+                }
+            }
+            2 | 4 | 6 => {
+                let items = match self.tab {
+                    2 => MOUSE
+                        .iter()
+                        .enumerate()
+                        .map(|(i, &t)| (t, 2305 + i as u16))
+                        .collect::<Vec<_>>(),
+                    4 => MEDIA.to_vec(),
+                    _ => FN.to_vec(),
+                };
+                for (i, (name, code)) in items.into_iter().enumerate() {
+                    self.button(
+                        d,
+                        r(
+                            x + (i % 4) as f32 * w / 4.,
+                            y + 24. * s + (i / 4) as f32 * 52. * s,
+                            w * 0.24,
+                            h,
+                        ),
+                        Bind(code),
+                        name,
+                        self.selected.is_some() && code == self.binding(),
+                    )
+                }
+            }
+            3 => {
+                for (j, (label, list)) in [
+                    ("Select Macro", List::AssignMacro),
+                    ("Select Type of Macro", List::Repeat),
+                ]
+                .into_iter()
+                .enumerate()
+                {
+                    let x = x + j as f32 * w * 0.30;
+                    d.text(
+                        r(x, y + 17. * s, w * 0.29, h),
+                        label,
+                        16. * s,
+                        WHITE,
+                        false,
+                        false,
+                    );
+                    self.select(d, r(x, y + 53. * s, fw.max(145. * s), h), list)
+                }
+                if (2..=255).contains(&self.repeats) {
+                    d.text(
+                        r(x + w * 0.6, y + 17. * s, fw, h),
+                        "Repeat count",
+                        16. * s,
+                        WHITE,
+                        false,
+                        false,
+                    );
+                    self.number(
+                        d,
+                        r(x + w * 0.6, y + 53. * s, fw, h),
+                        Number::Count,
+                        self.repeats,
+                    )
+                }
+                if self.selected.is_some() {
+                    self.button(d, r(x, y + 110. * s, fw, h), AssignMacro, "Assign", true)
+                }
+            }
+            5 => {
+                for (i, m) in MODS.iter().enumerate() {
+                    self.button(
+                        d,
+                        r(x + i as f32 * fw, y + 18. * s, fw * 0.92, h),
+                        Mod(i),
+                        m,
+                        self.modifiers & (1 << i) != 0,
+                    )
+                }
+                self.select(d, r(x, y + 80. * s, fw, h), List::Shortcut);
+                self.button(
+                    d,
+                    r(x + fw + 20. * s, y + 80. * s, fw, h),
+                    Shortcut,
+                    "Assign",
+                    true,
+                )
+            }
+            7 => self.button(
+                d,
+                r(x, y + 20. * s, 180. * s, h),
+                if self.selected.is_some() && self.binding() == 0 {
+                    Default
+                } else {
+                    Bind(0)
+                },
+                if self.selected.is_some() && self.binding() == 0 {
+                    "Restore default"
+                } else {
+                    "Disable key"
+                },
+                false,
+            ),
+            _ => (),
+        }
+    }
+    fn lighting(&mut self, d: &mut Surface, b: R) {
+        let s = self.s;
+        d.round(b, 11. * s, PANEL);
+        let x = b.x + 20. * s;
+        let cfg = self.profile.blocks[0];
+        let e = cfg[9] as usize;
+        self.select(d, r(x, b.y + 18. * s, 200. * s, 41. * s), List::Effect);
+        self.icon(
+            d,
+            r(b.right() - 120. * s, b.y + 21. * s, 30. * s, 30. * s),
+            Power,
+            "\u{e7e8}",
+            "Toggle lighting",
+            false,
+            false,
+        );
+        self.icon(
+            d,
+            r(b.right() - 60. * s, b.y + 21. * s, 30. * s, 30. * s),
+            Save,
+            "\u{e74e}",
+            "Save changes",
+            self.changed(),
+            false,
+        );
+        let y = b.y + (b.h * 0.25).max(71. * s);
+        let lx = b.x + b.w * 0.415;
+        let rx = b.x + b.w * 0.69;
+        let h = 36. * s;
+        d.text(
+            r(x, y, 180. * s, 24. * s),
+            "Brightness",
+            16. * s,
+            WHITE,
+            false,
+            false,
+        );
+        d.text(
+            r(lx, y, 180. * s, 24. * s),
+            if e == 14 { "Select Area" } else { "Speed" },
+            16. * s,
+            WHITE,
+            false,
+            false,
+        );
+        self.select(
+            d,
+            r(lx, y + 44. * s, (b.w * 0.21).min(195. * s), h),
+            if e == 14 { List::Palette } else { List::Speed },
+        );
+        if e != 14 {
+            self.button(
+                d,
+                r(lx, y + 110. * s, 150. * s, h),
+                Multi,
+                "Multicolor",
+                cfg[38 + e] == 8,
+            )
+        }
+        let a = r(x + 14. * s, y + 60. * s, b.w * 0.33 - 101. * s, 11. * s);
+        let percent = self.brightness_percent[e];
+        let t = a.w * percent as f32 / 100.;
+        d.round(a, 6. * s, 0x555555);
+        d.round(r(a.x, a.y, t, a.h), 6. * s, BLUE);
+        d.round(
+            r(a.x + t - 9. * s, a.cy() - 9. * s, 18. * s, 18. * s),
+            9. * s,
+            WHITE,
+        );
+        self.hit(
+            r(a.x, a.cy() - 16. * s, a.w, 32. * s),
+            Brightness,
+            "Arrows adjust by 1%. USB saves the nearest 25%.",
+        );
+        symbol(
+            d,
+            r(a.right() + 18. * s, a.cy() - 10. * s, 19. * s, 19. * s),
+            "sun",
+            DIM,
+        );
+        let out = r(a.right() + 44. * s, a.cy() - 18. * s, 65. * s, h);
+        d.frame(out, 5. * s, 1., DIM, PANEL);
+        d.text(out, &format!("{percent}%"), 16. * s, WHITE, true, false);
+        let [tone, sat, val] = self.hsv;
+        let palette = r(rx, y, b.w * 0.172, (b.h * 0.398).min(165. * s));
+        let base = hue(tone);
+        d.shade(palette, 0., |u, v| mix(0, mix(0xffffff, base, u), 1. - v));
+        self.hit(palette, Square, "");
+        let band = r(rx, palette.bottom() + b.h * 0.04, palette.w, b.h * 0.06);
+        d.shade(band, 0., |u, _| hue(u));
+        self.hit(band, Hue, "");
+        for (cx, cy) in [
+            (rx + sat * palette.w, y + (1. - val) * palette.h),
+            (rx + tone * band.w, band.cy()),
+        ] {
+            for i in 0..36 {
+                let (a, b) = (i as f32 * std::f32::consts::PI / 18.).sin_cos();
+                let (x, y) = ((i + 1) as f32 * std::f32::consts::PI / 18.).sin_cos();
+                d.line(
+                    cx + a * 11. * s,
+                    cy + b * 11. * s,
+                    cx + x * 11. * s,
+                    cy + y * 11. * s,
+                    2. * s,
+                    WHITE,
+                )
+            }
+        }
+        let c = self.color(self.selected.unwrap_or(9)).to_be_bytes();
+        for (i, label) in ["R", "G", "B"].iter().enumerate() {
+            let yy = y + i as f32 * b.h * 0.14;
+            let xx = palette.right() + 15. * s;
+            d.text(r(xx, yy, 18. * s, h), label, 16. * s, WHITE, true, false);
+            self.number(
+                d,
+                r(xx + 21. * s, yy, (b.right() - xx - 32. * s).min(78. * s), h),
+                Number::Channel(i),
+                c[i + 1] as u16,
+            )
+        }
+        let cy = b.bottom() - b.h * 0.127;
+        d.text(
+            r(rx, cy - 16. * s, 52. * s, 32. * s),
+            "Basic",
+            15. * s,
+            WHITE,
+            false,
+            false,
+        );
+        let step = (b.right() - rx - 62. * s) / 9.;
+        let dot = (23. * s).min(step - 3.);
+        for (i, c) in BASIC.iter().enumerate() {
+            let rect = r(
+                rx + 46. * s + step * (i as f32 + 0.5) - dot / 2.,
+                cy - dot / 2.,
+                dot,
+                dot,
+            );
+            d.round(rect, dot / 2., *c);
+            self.hit(rect.inset(-2.), Swatch(i), "");
+        }
+    }
+    fn snap_view(&mut self, d: &mut Surface, b: R) {
+        let s = self.s;
+        let b = r(b.x + 22. * s, b.y, b.w - 22. * s, b.h);
+        d.round(b, 11. * s, PANEL);
+        let cy = b.y + b.h * 0.10;
+        d.text(
+            r(b.x + 36. * s, cy - 20. * s, 150. * s, 40. * s),
+            "Key Priority",
+            18. * s,
+            WHITE,
+            false,
+            true,
+        );
+        let toggle = r(b.x + b.w * 0.18, cy - 17. * s, 60. * s, 34. * s);
+        d.round(toggle, 17. * s, if self.enabled { BLUE } else { 0x808080 });
+        d.round(
+            r(
+                toggle.x + if self.enabled { 29. * s } else { 3. * s },
+                cy - 14. * s,
+                28. * s,
+                28. * s,
+            ),
+            14. * s,
+            WHITE,
+        );
+        self.hit(toggle, Enable, "Key Priority");
+        for (offset, text, width) in [
+            (0., "FN", 82.),
+            (110., "+", 26.),
+            (152., "Right Shift", 126.),
+        ] {
+            let k = r(
+                b.x + b.w * 0.32 + offset * s,
+                cy - 22. * s,
+                width * s,
+                44. * s,
+            );
+            if text != "+" {
+                d.frame(k, 5. * s, 1.5 * s, 0x777777, PANEL)
+            }
+            d.text(k, text, 18. * s, WHITE, true, false);
+        }
+        self.icon(
+            d,
+            r(b.right() - 60. * s, cy - 19. * s, 38. * s, 38. * s),
+            Save,
+            "\u{e74e}",
+            "Save changes",
+            self.changed(),
+            false,
+        );
+        let y = b.y + b.h * 0.2;
+        d.fill(r(b.x, y, b.w, 1.6 * s), 0x878787);
+        for (i, text) in [
+            "Select 2 keys from your keyboard.",
+            "Key Priority monitors 2 selected keys.",
+        ]
+        .iter()
+        .enumerate()
+        {
+            d.text(
+                r(
+                    b.x + 14. * s,
+                    y + (12. + 46. * i as f32) * s,
+                    b.w * 0.47,
+                    26. * s,
+                ),
+                text,
+                15. * s,
+                WHITE,
+                false,
+                false,
+            )
+        }
+        let sz = (74. * s).min(b.h * 0.20);
+        for n in 1..=2 {
+            let sq = r(
+                b.x + b.w * (0.065 + 0.125 * n as f32) - sz / 2.,
+                b.bottom() - b.h * 0.13 - sz,
+                sz,
+                sz,
+            );
+            d.text(
+                r(sq.x, sq.y - 35. * s, sq.w, 26. * s),
+                &message("Key {}", &[&n]),
+                15. * s,
+                WHITE,
+                true,
+                false,
+            );
+            d.frame(
+                sq,
+                10. * s,
+                2. * s,
+                if n == self.target { BLUE } else { BTN },
+                BTN,
+            );
+            let value = self.pairs.get(self.group).map_or(0, |p| p[n]);
+            d.text(sq, &key_name(value), 17. * s, WHITE, true, false);
+            self.hit(sq, Target(n), "");
+        }
+        let x = b.cx() + 14. * s;
+        let w = b.w * 0.5 - 30. * s;
+        self.button(
+            d,
+            r(x, y + 11. * s, w, 44. * s),
+            NewPair,
+            "Create a new group",
+            false,
+        );
+        let step = 43. * s;
+        let start = y + 64. * s;
+        self.visible = ((b.bottom() - start) / step).floor().max(1.) as usize;
+        self.scroll = self
+            .scroll
+            .min(self.pairs.len().saturating_sub(self.visible));
+        for i in self.scroll..(self.scroll + self.visible).min(self.pairs.len()) {
+            let line = r(x, start + step * (i - self.scroll) as f32, w, step - 6. * s);
+            let pair = self.pairs[i];
+            d.round(line, 3. * s, if self.group == i { BLUE } else { 0x353535 });
+            let k = r(x, line.y, w * 0.46, line.h);
+            d.text(
+                k,
+                &format!(
+                    "{}     {} , {}",
+                    i + 1,
+                    key_name(pair[1]),
+                    key_name(pair[2])
+                ),
+                16. * s,
+                WHITE,
+                true,
+                false,
+            );
+            self.hit(k, Pair(i), "");
+            self.select(d, r(k.right(), line.y, w * 0.43, line.h), List::Priority(i));
+            self.icon(
+                d,
+                r(
+                    line.right() - 30. * s,
+                    line.cy() - 12. * s,
+                    24. * s,
+                    24. * s,
+                ),
+                DeletePair(i),
+                "\u{e711}",
+                "Remove group",
+                false,
+                true,
+            )
+        }
+    }
+    fn macro_view(&mut self, d: &mut Surface, list: R, b: R, title: f32) {
+        let s = self.s;
+        self.select(
+            d,
+            r(b.right() - 344. * s, title - 19. * s, 155. * s, 38. * s),
+            List::Slot,
+        );
+        self.icon(
+            d,
+            r(b.right() - 110. * s, title - 18. * s, 36. * s, 36. * s),
+            Clear,
+            "\u{e712}",
+            "Clear macro",
+            false,
+            true,
+        );
+        d.frame(list, 11. * s, 1., 0x383838, PANEL);
+        d.frame(b, 11. * s, 1., 0x383838, PANEL);
+        for (i, act) in [Record, Stop].into_iter().enumerate() {
+            let a = r(
+                list.x + (14. + i as f32 * 66.) * s,
+                list.y - 25. * s,
+                41. * s,
+                41. * s,
+            );
+            d.round(a.inset(-6. * s), 27. * s, BG);
+            d.frame(a, 21. * s, 1., 0x424242, BG);
+            if i == 0 {
+                d.round(
+                    a.inset(15. * s),
+                    7. * s,
+                    if self.recording.is_some() {
+                        0xf25252
+                    } else {
+                        BLUE
+                    },
+                )
+            } else {
+                d.frame(a.inset(15. * s), 1., 1., WHITE, BG)
+            }
+            self.hit(
+                a,
+                act,
+                if i == 0 {
+                    "Record keyboard"
+                } else {
+                    "Stop recording"
+                },
+            );
+        }
+        if self.recording.is_some() {
+            d.text(
+                r(list.x + 145. * s, list.y - 11. * s, 290. * s, 25. * s),
+                &message("Recording   {} / 80", &[&self.events.len()]),
+                15. * s,
+                WHITE,
+                false,
+                false,
+            )
+        }
+        let step = 42. * s;
+        self.visible = ((list.h - 36. * s) / step).floor().max(1.) as usize;
+        self.scroll = self
+            .scroll
+            .min(self.events.len().saturating_sub(self.visible));
+        for i in self.scroll..(self.scroll + self.visible).min(self.events.len()) {
+            let ev = self.events[i];
+            let line = r(
+                list.x + 18. * s,
+                list.y + 26. * s + step * (i - self.scroll) as f32,
+                list.w - 36. * s,
+                step - 5. * s,
+            );
+            d.round(
+                line,
+                5. * s,
+                if Some(i) == self.event {
+                    BLUE
+                } else {
+                    0x2a2a2d
+                },
+            );
+            for (n, v) in [
+                format!("{:02}", i + 1),
+                key_name(ev[0] as u8),
+                if ev[1] == 1 {
+                    "Key down".into()
+                } else {
+                    "Key up".into()
+                },
+                format!("{} ms", ev[2]),
+            ]
+            .iter()
+            .enumerate()
+            {
+                d.text(
+                    r(line.x + line.w * n as f32 / 4., line.y, line.w / 4., line.h),
+                    v,
+                    16. * s,
+                    WHITE,
+                    true,
+                    false,
+                )
+            }
+            self.hit(line, Event(i), "Edit event");
+        }
+        self.select(
+            d,
+            r(b.x + 20. * s, b.y + 16. * s, 183. * s, 41. * s),
+            List::Mode,
+        );
+        self.icon(
+            d,
+            r(b.right() - 108. * s, b.y + 15. * s, 34. * s, 34. * s),
+            Apply,
+            "\u{e73e}",
+            "Apply event",
+            false,
+            false,
+        );
+        self.icon(
+            d,
+            r(b.right() - 58. * s, b.y + 15. * s, 34. * s, 34. * s),
+            Save,
+            "\u{e74e}",
+            "Save changes",
+            self.changed(),
+            false,
+        );
+        let y = b.y + (b.h * 0.34).max(62. * s);
+        let pitch = (b.w - 26. * s) * 0.20;
+        for (i, label) in [
+            "Select Action",
+            "Key Press/Release",
+            "Select Key",
+            "",
+            "Delay time (ms)",
+        ]
+        .iter()
+        .enumerate()
+        {
+            let x = b.x + 20. * s + i as f32 * pitch;
+            d.text(
+                r(x, y, pitch - 8. * s, 25. * s),
+                label,
+                15.5 * s,
+                WHITE,
+                false,
+                false,
+            );
+            let sel = r(x, y + 34. * s, pitch - 19. * s, 37. * s);
+            if i == 4 {
+                self.number(d, sel, Number::Delay, self.delay)
+            } else if (i == 2 && self.mouse) || (i == 3 && !self.mouse) {
+                d.frame(sel, 4. * s, 1., 0x454545, PANEL);
+                if i == 3 {
+                    d.text(sel, "Left Click", 15. * s, DIM, true, false)
+                }
+            } else {
+                self.select(
+                    d,
+                    sel,
+                    [List::Action, List::Direction, List::MacroKey, List::Mouse][i],
+                )
+            }
+        }
+        if self.mouse {
+            self.button(
+                d,
+                r(b.x + 20. * s, b.bottom() - 40. * s, 365. * s, 32. * s),
+                MouseBinding,
+                "Assign this mouse button to a key",
+                false,
+            )
+        }
+    }
+    fn settings(&mut self, d: &mut Surface, b: R) {
+        let s = self.s;
+        d.round(b, 11. * s, PANEL);
+        let x = b.x + 25. * s;
+        if self.page == 5 {
+            let padding = 44. * s;
+            let x = b.x + padding;
+            let heading = r(x, b.y + 25. * s, 36. * s, 36. * s);
+            symbol(d, heading.inset(6. * s), ICONS[5], WHITE);
+            d.text(
+                r(heading.right() + 14. * s, heading.y, b.w - 2. * padding - 92. * s, heading.h),
+                "Settings",
+                23. * s,
+                WHITE,
+                false,
+                true,
+            );
+            let close = r(b.right() - padding - 34. * s, heading.y, 34. * s, 34. * s);
+            let back = Page(self.page_before_settings);
+            if self.hover == Some(back) {
+                d.round(close, 6. * s, BTN);
+            }
+            symbol(d, close.inset(8. * s), "close", DIM);
+            self.hit(close, back, "Close settings");
+            let width = (b.w - 2. * padding).min(380. * s);
+            let label_height = 18. * s;
+            let gap = 12. * s;
+            let mut y = b.y + 83. * s;
+            let available = b.bottom() - y - 28. * s - 3. * label_height - 8. * gap;
+            let row = (available / 9.).min(40. * s);
+            for (label, list) in [
+                ("Language", List::Language),
+                ("Polling rate", List::Poll),
+                ("Debounce", List::Debounce),
+            ] {
+                d.text(r(x, y, width, label_height), label, 15. * s, WHITE, false, false);
+                y += label_height;
+                self.select(d, r(x, y, width, row), list);
+                y += row + gap;
+            }
+            for (label, action) in [
+                ("Apply changes", ApplySettings),
+                ("Import settings", ImportSettings),
+                ("Export settings", ExportSettings),
+                ("Restore defaults", ResetSettings),
+                ("Read", Read),
+                ("Activate profile", Activate),
+            ] {
+                self.button(d, r(x, y, width, row), action, label, action == ApplySettings);
+                y += row + gap;
+            }
+            return;
+        } else {
+            d.text(r(x, b.y + 19. * s, b.w - 50. * s, 36. * s),
+                "Keyboard", 21. * s, WHITE, false, true);
+        }
+        let content_width = b.w - 50. * s;
+        let column = content_width / 3.;
+        for (i, (label, list)) in [
+            ("Language", List::Language),
+            ("Polling rate", List::Poll),
+            ("Debounce", List::Debounce),
+        ].into_iter().enumerate() {
+            let x = x + i as f32 * column;
+            d.text(r(x, b.y + 70. * s, column - 12. * s, 28. * s),
+                label, 16. * s, WHITE, false, false);
+            self.select(d, r(x, b.y + 102. * s, (column - 12. * s).min(225. * s), 40. * s), list);
+        }
+        let pitch = content_width / 4.;
+        for (i, (label, action)) in [
+            ("Apply changes", ApplySettings),
+            ("Import settings", ImportSettings),
+            ("Export settings", ExportSettings),
+            ("Restore defaults", ResetSettings),
+        ].into_iter().enumerate() {
+            self.button(d, r(x + i as f32 * pitch, b.y + 174. * s,
+                pitch - 10. * s, 42. * s), action, label, i == 0);
+        }
+        let action_y = b.bottom() - 60. * s;
+        self.button(d, r(x, action_y, pitch - 10. * s, 38. * s), Read, "Read", false);
+        self.button(d, r(x + pitch, action_y, pitch, 38. * s), Activate, "Activate profile", false);
+    }
+}

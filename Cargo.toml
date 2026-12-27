@@ -1,0 +1,24 @@
+[package]
+name = "deltaui"
+version = "1.0.0"
+edition = "2021"
+publish = false
+autoexamples = false
+authors = ["Gniewomir Makowski"]
+license-file = "LICENSE"
+
+[features]
+default = []
+custom-keyboard = []
+
+[profile.release]
+strip = true
+lto = true
+codegen-units = 1
+
+[build-dependencies]
+winres = "0.1"
+
+[[bin]]
+name = "DeltaUI"
+path = "src/main.rs"

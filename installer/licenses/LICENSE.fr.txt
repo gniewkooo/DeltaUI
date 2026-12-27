@@ -1,0 +1,61 @@
+﻿DSL Community — version 1.1
+
+Copyright (c) 2026 Gniewomir Makowski, uniquement dans la mesure de ses droits.
+Traduction française de licenses/Community.md. La version polonaise fait foi dans les limites légales.
+
+1. Objet et priorité
+
+Le « Programme » désigne le code, les exécutables et la documentation originaux de DeltaUI fournis avec cette version. Le « Titulaire » désigne Gniewomir Makowski dans la mesure des droits qu’il peut concéder. Aucun droit qu’il ne possède pas n’est accordé.
+
+Les composants et éléments tiers conservent leurs licences ; ces restrictions ne retirent pas les permissions accordées directement par leurs auteurs. Aucun droit n’est accordé sur les micrologiciels, marques ou graphismes de tiers.
+
+Community régit l’usage ordinaire. DSL Developers 1.1 la complète pour les modifications et le travail sur les PR et prévaut pour les droits supplémentaires expressément accordés. CLA 1.1 régit séparément les contributions. DSL OEM n’accorde aucune licence : il décrit un éventuel accord distinct.
+
+2. Usage autorisé
+
+Toute personne ayant obtenu légalement une copie peut gratuitement :
+- télécharger, installer, exécuter et utiliser le Programme pour configurer un clavier, à titre privé, au travail et professionnellement, sur les appareils auxquels elle est autorisée à accéder, y compris un ordinateur de l’employeur ;
+- réaliser et conserver les copies nécessaires, notamment d’installation et de sauvegarde, lire le code et le compiler sans modification ;
+- modifier les affectations, RGB, macros, Key Priority, profils, langue et autres réglages proposés, les enregistrer, importer et exporter ;
+- signaler des problèmes et suggestions et partager des liens vers le dépôt et les versions officielles.
+
+La licence est non exclusive et mondiale. Sa durée envisagée couvre les droits patrimoniaux concernés, sous réserve des règles impératives sur la durée et la résiliation et de la section 6.
+
+Configurer un clavier et créer ses propres macros ne modifient pas le Programme. Gagner du temps ou faciliter un travail rémunéré avec un clavier ne nécessite aucune permission ou redevance supplémentaire. Cela vaut pour les salariés, sans autoriser la fourniture du Programme lui-même à des clients dans un produit ou service propre.
+
+Aucun droit sur les données de l’utilisateur n’est transféré au Titulaire. Les profils et macros peuvent être partagés selon ses propres conditions dans la mesure des droits sur leur contenu ; aucun droit n’est accordé sur les contenus tiers inclus. Aucun compte ni activation en ligne n’est requis. La configuration de base fonctionne hors ligne.
+
+3. Actes nécessitant une autorisation supplémentaire
+
+Hors des sections 2 et 4 et de DSL Developers, aucune autorisation n’est donnée pour :
+- modifier le code ou les exécutables et créer des versions dérivées ;
+- distribuer le Programme ou ses dérivés en source ou en binaire, même gratuitement, y compris des versions indépendantes ou copies d’installateurs dans des canaux externes ;
+- vendre, fournir contre paiement, sous-licencier ou inclure le code ou les fichiers dans des produits, services ou lots de matériel proposés à des destinataires.
+
+L’« intégration commerciale » inclut notamment l’incorporation du code ou des fichiers dans un produit ou service proposé, et non le simple usage pour configurer un clavier au travail. Un lien entre usage et revenus ne suffit pas à interdire l’usage autorisé en section 2.
+
+Les droits supplémentaires nécessitent un accord distinct et exprès avec le Titulaire, consigné par écrit dans la forme légalement requise pour l’acte concerné. Le silence, l’accès au dépôt, un téléchargement ou une discussion ne valent pas une telle permission.
+
+Conserver les mentions de droits, de licence et d’origine. Ne pas présenter une version propre comme officielle ni suggérer l’accord d’un fabricant sans fondement approprié.
+
+4. Droits légaux et copies antérieures
+
+Les droits impératifs, notamment d’étude, de copie et d’interopérabilité autorisées, et les droits de consultation et de fork de contenus publics selon les conditions GitHub applicables demeurent. La création indépendante respectant les droits du Programme n’est pas interdite.
+
+La version 1.1 ne révoque ni ne remplace automatiquement les droits valablement acquis sur les copies antérieures sous DSL 1.0 ou Personal and Noncommercial License. De nouvelles conditions ne modifient pas automatiquement la licence d’une copie existante. Les droits sur les anciennes copies ne couvrent pas automatiquement les changements ultérieurs. Les textes DSL 1.0 publiés sont conservés dans licenses/archive/1.0 du dépôt.
+
+5. Garantie et responsabilité
+
+Le Programme est fourni en l’état sans garantie volontaire ni engagement de support permanent. Dans les limites légales, auteurs et titulaires excluent leur responsabilité pour les dommages liés à l’usage, notamment perte de configuration, de données et dysfonctionnement d’un appareil.
+
+Cela n’exclut pas les dommages intentionnels ni les responsabilités, droits des consommateurs ou autres droits impératifs. La compatibilité avec tout appareil ou micrologiciel n’est pas garantie.
+
+6. Violation, droit et langue
+
+En cas de violation substantielle, le Titulaire peut mettre fin à l’autorisation si elle n’est pas corrigée dans les 7 jours calendaires suivant la réception d’une mise en demeure. Une violation intentionnelle grave peut justifier une fin immédiate dans les limites légales.
+
+Cela concerne le destinataire en faute, non les autres utilisateurs. Les droits légaux et ceux valablement acquis sur d’anciennes copies sous d’autres conditions demeurent. Cela ne crée ni pénalité financière automatique ni constat de responsabilité pénale.
+
+Le droit polonais s’applique sans retirer les protections impératives du destinataire. Une clause inapplicable n’invalide pas les autres. La version polonaise fait foi dans les limites légales ; les traductions sont auxiliaires. Les droits non accordés sont réservés. Il s’agit de Source Available, non d’Open Source selon l’OSI.
+
+Contact : https://github.com/gniewkooo.

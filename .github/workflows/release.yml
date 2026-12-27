@@ -1,0 +1,75 @@
+name: Publish Windows installer
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing draft release tag (vX.Y.Z)
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    if: github.ref == 'refs/heads/main'
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ inputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rust-docs
+      - name: Validate release target
+        shell: pwsh
+        run: |
+          if ($env:RELEASE_TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
+            throw 'The release tag must have the form vX.Y.Z.'
+          }
+          $version = (cargo metadata --locked --no-deps --format-version 1 | ConvertFrom-Json).packages[0].version
+          if ($LASTEXITCODE -ne 0 -or $env:RELEASE_TAG -ne "v$version") {
+            throw 'The release tag must match the Cargo package version.'
+          }
+          $draft = gh release view $env:RELEASE_TAG --json isDraft --jq .isDraft
+          if ($LASTEXITCODE -ne 0 -or $draft -ne 'true') {
+            throw 'Create a draft release before running this workflow.'
+          }
+      - name: Install NSIS
+        shell: pwsh
+        run: |
+          choco install nsis --yes --no-progress
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) NSIS | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+      - name: Test and build DeltaUI and its installer
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $installation) { throw 'Visual Studio x64 C++ Build Tools were not found.' }
+          $env:DELTA_VSDEV = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
+          cmd.exe /d /c 'call "%DELTA_VSDEV%" -arch=x64 -host_arch=x64 && call build.cmd && call build-installer.cmd'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package assets and publish the verified draft
+        shell: pwsh
+        run: |
+          $version = $env:RELEASE_TAG.Substring(1)
+          $assets = New-Item -ItemType Directory -Path bin/release -Force
+          $notices = New-Item -ItemType Directory -Path bin/notices -Force
+          $rustDoc = Join-Path (rustc --print sysroot) 'share/doc/rust'
+          Copy-Item (Join-Path $rustDoc 'COPYRIGHT-library.html') $notices
+          Copy-Item (Join-Path $rustDoc 'licenses') $notices -Recurse
+          $nsis = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) NSIS
+          Copy-Item (Join-Path $nsis 'COPYING') (Join-Path $notices 'NSIS-COPYING.txt')
+          Copy-Item bin/DeltaUI-Setup.exe (Join-Path $assets "DeltaUI-$version-x64-Setup.exe")
+          Compress-Archive -Path "$notices/*" -DestinationPath (Join-Path $assets "DeltaUI-$version-ThirdPartyNotices.zip")
+          $files = Get-ChildItem $assets -File | Sort-Object Name
+          $files | ForEach-Object {
+            "$((Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant())  $($_.Name)"
+          } | Set-Content (Join-Path $assets 'SHA256SUMS.txt') -Encoding ascii
+          gh release upload $env:RELEASE_TAG @($files.FullName) (Join-Path $assets 'SHA256SUMS.txt') --clobber
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          gh release edit $env:RELEASE_TAG --target $env:GITHUB_SHA --draft=false --latest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

@@ -1,0 +1,54 @@
+<!doctype html><meta charset="utf-8"><title>Delta checks</title>
+<style>body{background:#242424;color:white}iframe{position:absolute;top:185px;left:0;border:0;transform-origin:top left;transform:scale(.6)}</style>
+<pre id="report">START</pre>
+<iframe src="../ui/index.html"></iframe>
+<script>
+const frame=document.querySelector("iframe"), log=s=>document.querySelector('#report').textContent+='\n'+s;
+frame.onload=async()=>{
+try{
+ const d=frame.contentDocument,q=sel=>d.querySelector(sel),all=sel=>[...d.querySelectorAll(sel)],btn=t=>q('button[aria-label="'+t+'"]'), frameTime=()=>new Promise(r=>requestAnimationFrame(r));
+ const assert=(cond,key)=>{if(!cond) throw Error(key)};
+ assert(all('#keyboard .cap').length===87,'87 keys');
+ for(const [w,h] of [[1920,960],[1366,700],[960,620],[768,800],[390,844]]){
+   frame.width=w;frame.height=h;
+   for(const action of all('nav button').map(b=>b.ariaLabel)){
+      q('nav [aria-label="'+action+'"]').click();
+      assert(q('#heading span').textContent===action,action);
+      assert(d.documentElement.scrollWidth<=w,action+' horizontal overflow '+d.documentElement.scrollWidth+' / '+w);
+      if(action==='Assignment'){btn('Keyboard').click();assert(all('.keyrow button').length===74,'Area 1 layout')}
+      for(const select of all('.select:not(:disabled)')){
+        select.click();const opt=q('.options:not(.closing)');
+        assert(opt,'Open '+select.textContent);
+        const box=opt.getBoundingClientRect();
+        assert(box.left>=0&&box.right<=w+1&&box.top>=0&&box.bottom<=h+1,'Menu out of bounds '+w+' '+select.textContent);
+        select.click();
+      }
+   }
+   log('OK '+w+' x '+h);
+ }
+ frame.width=1366;frame.height=700; q('nav [aria-label="Assignment"]').click();btn('KeyA').click();btn('Assign macro').click();
+ const combo=btn('Select Macro');combo.click();
+ combo.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowDown'}));
+ combo.dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));
+ assert(q('.summary').textContent==='Macro 2','macro binding');
+ q('nav [aria-label="Lighting"]').click();
+ btn('Select Area').click();all('.options:not(.closing) .option')[2].click();
+ assert(btn('Select Area').textContent==='Cust3','color slot');
+ q('.swatches button').click();assert(q('.hex').value==='#D96146','color update');
+ q('nav [aria-label="SNAP TAP"]').click();btn('KeyW').click();assert(q('.pair button').textContent==='W','pair');
+ q('nav [aria-label="Macro"]').click();btn('Apply event').click();assert(all('.event').length===1,'macro event');
+ log('OK assignment, palette, snap, macro');
+ const trigger=btn('Current Profile');
+ for(let i=0;i<15;i++){trigger.click();trigger.click()}
+ await new Promise(r=>setTimeout(r,220));
+ assert(all('.options').length===0,'leftover menus');
+ log('OK 15 rapid toggles');
+ await new Promise(r=>setTimeout(r,700)); const gaps=[];let t=await frameTime();
+ for(let i=0;i<10;i++){trigger.click();let end=t+190;while(t<end){const next=await frameTime();gaps.push(next-t);t=next}}
+ gaps.sort((a,b)=>a-b);
+ log('Frames '+gaps.length+' median '+gaps[gaps.length>>1].toFixed(1)+'ms, p95 '+gaps[Math.floor(gaps.length*.95)].toFixed(1)+'ms, max '+gaps.at(-1).toFixed(1)+'ms. DONE');
+}catch(e){log('FAIL '+e.message)}
+}
+</script>
+
+

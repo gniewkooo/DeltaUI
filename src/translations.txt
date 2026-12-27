@@ -1,0 +1,183 @@
+Home|Start|Start|Accueil|Главная|Inicio
+Assignment|Przypisania|Tastenbelegung|Affectation|Назначения|Asignación
+Lighting|Oświetlenie|Beleuchtung|Éclairage|Подсветка|Iluminación
+Macro|Makro|Makro|Macro|Макрос|Macro
+Settings|Ustawienia|Einstellungen|Paramètres|Настройки|Ajustes
+Wave|Fala|Welle|Vague|Волна|Onda
+Color cycle|Cykl kolorów|Farbwechsel|Cycle de couleurs|Цикл цветов|Ciclo de colores
+Random|Losowy|Zufällig|Aléatoire|Случайный|Aleatorio
+Breathing|Oddychanie|Atmen|Respiration|Дыхание|Respiración
+Trail|Ślad|Spur|Traînée|След|Estela
+Solid color|Stały kolor|Einfarbig|Couleur fixe|Постоянный цвет|Color fijo
+Spiral|Spirala|Spirale|Spirale|Спираль|Espiral
+Star|Gwiazda|Stern|Étoile|Звезда|Estrella
+River|Rzeka|Fluss|Rivière|Река|Río
+Ripple|Kręgi|Wellenringe|Ondulation|Круги|Ondulación
+Reactive|Reaktywny|Reaktiv|Réactif|Реактивный|Reactivo
+Flash|Błysk|Blitz|Flash|Вспышка|Destello
+Sine wave|Sinusoida|Sinuswelle|Sinusoïde|Синусоида|Onda sinusoidal
+Rain|Deszcz|Regen|Pluie|Дождь|Lluvia
+Custom effect|Własny efekt|Eigener Effekt|Effet personnalisé|Свой эффект|Efecto personalizado
+Media player|Odtwarzacz|Medienplayer|Lecteur multimédia|Медиаплеер|Reproductor
+Play / Pause|Odtwórz / Pauza|Wiedergabe / Pause|Lecture / Pause|Воспроизведение / Пауза|Reproducir / Pausa
+Volume up|Głośniej|Lauter|Volume +|Громче|Subir volumen
+Volume down|Ciszej|Leiser|Volume −|Тише|Bajar volumen
+Stop|Zatrzymaj|Stopp|Arrêter|Стоп|Detener
+Previous track|Poprzedni utwór|Voriger Titel|Piste précédente|Предыдущий трек|Pista anterior
+Next track|Następny utwór|Nächster Titel|Piste suivante|Следующий трек|Pista siguiente
+Homepage|Strona główna|Startseite|Page d’accueil|Домашняя страница|Página de inicio
+Explorer|Eksplorator|Explorer|Explorateur|Проводник|Explorador
+Calculator|Kalkulator|Rechner|Calculatrice|Калькулятор|Calculadora
+Mail|Poczta|E-Mail|Courrier|Почта|Correo
+Left Click|Lewy przycisk|Linksklick|Clic gauche|Левый клик|Clic izquierdo
+Right Click|Prawy przycisk|Rechtsklick|Clic droit|Правый клик|Clic derecho
+Middle Click|Środkowy przycisk|Mittelklick|Clic central|Средний клик|Clic central
+Back|Wstecz|Zurück|Précédent|Назад|Atrás
+Forward|Dalej|Vorwärts|Suivant|Вперёд|Adelante
+Scroll up|Przewiń w górę|Nach oben scrollen|Défiler vers le haut|Прокрутить вверх|Desplazar arriba
+Scroll down|Przewiń w dół|Nach unten scrollen|Défiler vers le bas|Прокрутить вниз|Desplazar abajo
+Next profile|Następny profil|Nächstes Profil|Profil suivant|Следующий профиль|Perfil siguiente
+Previous profile|Poprzedni profil|Voriges Profil|Profil précédent|Предыдущий профиль|Perfil anterior
+Disabled|Wyłączony|Deaktiviert|Désactivé|Отключено|Desactivado
+Default|Domyślne|Standard|Par défaut|По умолчанию|Predeterminado
+Keyboard|Klawiatura|Tastatur|Clavier|Клавиатура|Teclado
+Mouse|Mysz|Maus|Souris|Мышь|Ratón
+Assign macro|Przypisz makro|Makro zuweisen|Affecter une macro|Назначить макрос|Asignar macro
+Media|Multimedia|Medien|Multimédia|Мультимедиа|Multimedia
+Shortcut|Skrót|Tastenkürzel|Raccourci|Сочетание|Atajo
+Functions|Funkcje|Funktionen|Fonctions|Функции|Funciones
+Disable key|Wyłącz klawisz|Taste deaktivieren|Désactiver la touche|Отключить клавишу|Desactivar tecla
+No Repeat|Bez powtórzeń|Keine Wiederholung|Sans répétition|Без повтора|Sin repetición
+Repeat count|Liczba powtórzeń|Wiederholungen|Nombre de répétitions|Число повторов|Número de repeticiones
+While pressed|Po przytrzymaniu|Beim Halten|Pendant l’appui|При удержании|Mientras se pulsa
+Toggle|Przełącz|Umschalten|Basculer|Переключить|Alternar
+Edit|Edytuj|Bearbeiten|Modifier|Изменить|Editar
+Insert|Wstaw|Einfügen|Insérer|Вставить|Insertar
+Append|Dodaj na końcu|Anhängen|Ajouter à la fin|Добавить в конец|Añadir al final
+Delete|Usuń|Löschen|Supprimer|Удалить|Eliminar
+Mice|Mysz|Maus|Souris|Мышь|Ratón
+Key down|Wciśnięcie|Drücken|Appui|Нажатие|Pulsación
+Key up|Zwolnienie|Loslassen|Relâchement|Отпускание|Liberación
+Last input Priority|Ostatni klawisz|Letzte Eingabe|Dernière touche|Последняя клавиша|Última tecla
+First key Priority|Pierwszy klawisz|Erste Taste|Première touche|Первая клавиша|Primera tecla
+Second key Priority|Drugi klawisz|Zweite Taste|Deuxième touche|Вторая клавиша|Segunda tecla
+Neutral|Neutralny|Neutral|Neutre|Нейтральный|Neutro
+Type a number|Wpisz liczbę|Zahl eingeben|Saisir un nombre|Введите число|Introduce un número
+Offline preview|Podgląd offline|Offline-Vorschau|Aperçu hors ligne|Автономный просмотр|Vista sin conexión
+Unsaved|Niezapisane|Ungespeichert|Non enregistré|Не сохранено|Sin guardar
+Notifications|Powiadomienia|Mitteilungen|Notifications|Уведомления|Notificaciones
+Current Profile|Bieżący profil|Aktuelles Profil|Profil actuel|Текущий профиль|Perfil actual
+Tools|Narzędzia|Werkzeuge|Outils|Инструменты|Herramientas
+Import|Importuj|Importieren|Importer|Импорт|Importar
+Export|Eksportuj|Exportieren|Exporter|Экспорт|Exportar
+Read from keyboard|Odczytaj z klawiatury|Tastatur auslesen|Lire le clavier|Считать с клавиатуры|Leer del teclado
+Open lighting settings|Ustawienia oświetlenia|Beleuchtung öffnen|Ouvrir l’éclairage|Открыть настройки подсветки|Abrir iluminación
+Save changes|Zapisz zmiany|Änderungen speichern|Enregistrer|Сохранить изменения|Guardar cambios
+Restore default|Przywróć domyślne|Standard wiederherstellen|Rétablir les réglages|Восстановить по умолчанию|Restaurar valores
+Area 1|Strefa 1|Zone 1|Zone 1|Зона 1|Zona 1
+Area 2|Strefa 2|Zone 2|Zone 2|Зона 2|Zona 2
+Select Macro|Wybierz makro|Makro wählen|Choisir une macro|Выбрать макрос|Elegir macro
+Select Type of Macro|Wybierz typ makra|Makrotyp wählen|Choisir le type de macro|Выбрать тип макроса|Elegir tipo de macro
+Assign|Przypisz|Zuweisen|Affecter|Назначить|Asignar
+Toggle lighting|Przełącz oświetlenie|Beleuchtung umschalten|Basculer l’éclairage|Переключить подсветку|Alternar iluminación
+Brightness|Jasność|Helligkeit|Luminosité|Яркость|Brillo
+Select Area|Wybierz strefę|Zone wählen|Choisir une zone|Выбрать зону|Elegir zona
+Speed|Szybkość|Tempo|Vitesse|Скорость|Velocidad
+Multicolor|Wielokolorowy|Mehrfarbig|Multicolore|Многоцветный|Multicolor
+Basic|Podstawowe|Grundlagen|Général|Основное|Básico
+Key Priority|Priorytet klawiszy|Tastenpriorität|Priorité des touches|Приоритет клавиш|Prioridad de teclas
+Right Shift|Prawy Shift|Rechte Umschalttaste|Maj droite|Правый Shift|Mayús derecha
+Select 2 keys from your keyboard.|Wybierz 2 klawisze z klawiatury.|Wählen Sie zwei Tasten.|Sélectionnez deux touches.|Выберите две клавиши.|Selecciona dos teclas.
+Key Priority monitors 2 selected keys.|Priorytet działa na 2 wybranych klawiszach.|Die Priorität gilt für zwei gewählte Tasten.|La priorité s’applique aux deux touches choisies.|Приоритет действует для двух выбранных клавиш.|La prioridad se aplica a dos teclas.
+Create a new group|Utwórz grupę|Gruppe erstellen|Créer un groupe|Создать группу|Crear un grupo
+Remove group|Usuń grupę|Gruppe entfernen|Supprimer le groupe|Удалить группу|Eliminar grupo
+Clear macro|Wyczyść makro|Makro leeren|Vider la macro|Очистить макрос|Vaciar macro
+Record keyboard|Nagrywaj klawisze|Tasten aufzeichnen|Enregistrer les frappes|Записать нажатия|Grabar teclas
+Stop recording|Zatrzymaj nagrywanie|Aufnahme stoppen|Arrêter l’enregistrement|Остановить запись|Detener grabación
+Edit event|Edytuj zdarzenie|Ereignis bearbeiten|Modifier l’événement|Изменить событие|Editar evento
+Apply event|Zastosuj zdarzenie|Ereignis übernehmen|Appliquer l’événement|Применить событие|Aplicar evento
+Select Action|Wybierz działanie|Aktion wählen|Choisir une action|Выбрать действие|Elegir acción
+Key Press/Release|Wciśnięcie/zwolnienie|Drücken/Loslassen|Appui/relâchement|Нажатие/отпускание|Pulsar/soltar
+Select Key|Wybierz klawisz|Taste wählen|Choisir une touche|Выбрать клавишу|Elegir tecla
+Delay time (ms)|Opóźnienie (ms)|Verzögerung (ms)|Délai (ms)|Задержка (мс)|Retardo (ms)
+Assign this mouse button to a key|Przypisz przycisk myszy do klawisza|Maustaste einer Taste zuweisen|Affecter le bouton de souris à une touche|Назначить кнопку мыши клавише|Asignar el botón del ratón a una tecla
+Polling rate|Częstotliwość odpytywania|Abfragerate|Fréquence d’interrogation|Частота опроса|Tasa de sondeo
+Debounce|Czas eliminacji drgań|Entprellzeit|Temps anti-rebond|Подавление дребезга|Tiempo antirrebote
+Read|Odczytaj|Auslesen|Lire|Считать|Leer
+Activate profile|Aktywuj profil|Profil aktivieren|Activer le profil|Активировать профиль|Activar perfil
+Profile {}|Profil {}|Profil {}|Profil {}|Профиль {}|Perfil {}
+Profile {} activated|Aktywowano profil {}|Profil {} aktiviert|Profil {} activé|Профиль {} активирован|Perfil {} activado
+Macro {}|Makro {}|Makro {}|Macro {}|Макрос {}|Macro {}
+Key {}|Klawisz {}|Taste {}|Touche {}|Клавиша {}|Tecla {}
+Code {}|Kod {}|Code {}|Code {}|Код {}|Código {}
+Recording   {} / 80|Nagrywanie   {} / 80|Aufnahme   {} / 80|Enregistrement   {} / 80|Запись   {} / 80|Grabación   {} / 80
+Cust{} active on the keyboard|Cust{} aktywny na klawiaturze|Cust{} auf der Tastatur aktiv|Cust{} actif sur le clavier|Cust{} активен на клавиатуре|Cust{} activo en el teclado
+Profile loaded|Wczytano profil|Profil geladen|Profil chargé|Профиль загружен|Perfil cargado
+Saved and verified via USB|Zapisano i sprawdzono przez USB|Gespeichert und über USB geprüft|Enregistré et vérifié par USB|Сохранено и проверено по USB|Guardado y verificado por USB
+Backup exported|Wyeksportowano kopię|Sicherung exportiert|Sauvegarde exportée|Копия экспортирована|Copia exportada
+Invalid backup size.|Nieprawidłowy rozmiar kopii.|Ungültige Sicherungsgröße.|Taille de sauvegarde incorrecte.|Неверный размер копии.|Tamaño de copia no válido.
+Backup imported and verified|Zaimportowano i sprawdzono kopię|Sicherung importiert und geprüft|Sauvegarde importée et vérifiée|Копия импортирована и проверена|Copia importada y verificada
+Saving…|Zapisywanie…|Speichern…|Enregistrement…|Сохранение…|Guardando…
+Activating…|Aktywowanie…|Aktivieren…|Activation…|Активация…|Activando…
+Switching lighting…|Zmiana oświetlenia…|Beleuchtung wechseln…|Changement d’éclairage…|Смена подсветки…|Cambiando iluminación…
+Reading USB…|Odczyt USB…|USB wird gelesen…|Lecture USB…|Чтение USB…|Leyendo USB…
+USB worker stopped|Przerwano komunikację USB|USB-Kommunikation beendet|Communication USB interrompue|Обмен по USB остановлен|Comunicación USB interrumpida
+Select a key on the white keyboard first.|Najpierw wybierz klawisz na białej klawiaturze.|Wählen Sie zuerst eine Taste auf der weißen Tastatur.|Choisissez d’abord une touche sur le clavier blanc.|Сначала выберите клавишу на белой клавиатуре.|Elige primero una tecla del teclado blanco.
+Choose two different keys.|Wybierz dwa różne klawisze.|Wählen Sie zwei verschiedene Tasten.|Choisissez deux touches distinctes.|Выберите две разные клавиши.|Elige dos teclas distintas.
+Select two different keys.|Wybierz dwa różne klawisze.|Wählen Sie zwei verschiedene Tasten.|Choisissez deux touches distinctes.|Выберите две разные клавиши.|Elige dos teclas distintas.
+Discard unsaved changes and read the profile?|Odrzucić niezapisane zmiany i odczytać profil?|Ungespeicherte Änderungen verwerfen und Profil auslesen?|Ignorer les modifications et lire le profil ?|Отменить несохранённые изменения и считать профиль?|¿Descartar cambios y leer el perfil?
+Complete the Snap Tap pair before saving.|Uzupełnij parę Snap Tap przed zapisem.|Vervollständigen Sie vor dem Speichern das Snap-Tap-Paar.|Complétez la paire Snap Tap avant d’enregistrer.|Дополните пару Snap Tap перед сохранением.|Completa el par Snap Tap antes de guardar.
+Connect the keyboard and click Read.|Podłącz klawiaturę i kliknij Odczytaj.|Schließen Sie die Tastatur an und klicken Sie auf Auslesen.|Connectez le clavier et cliquez sur Lire.|Подключите клавиатуру и нажмите «Считать».|Conecta el teclado y pulsa Leer.
+No changes to save.|Brak zmian do zapisania.|Keine Änderungen zu speichern.|Aucune modification à enregistrer.|Нет изменений для сохранения.|No hay cambios que guardar.
+Save all changes, including macros shared by all profiles?|Zapisać wszystkie zmiany, również makra wspólne dla profili?|Alle Änderungen speichern, auch profilübergreifende Makros?|Enregistrer toutes les modifications, y compris les macros communes ?|Сохранить все изменения, включая общие макросы профилей?|¿Guardar todos los cambios, incluidas las macros compartidas?
+Fn is unavailable for Snap Tap.|Klawisz Fn jest niedostępny w Snap Tap.|Fn ist für Snap Tap nicht verfügbar.|Fn est indisponible pour Snap Tap.|Клавиша Fn недоступна для Snap Tap.|Fn no está disponible para Snap Tap.
+Select the event to delete.|Wybierz zdarzenie do usunięcia.|Wählen Sie das zu löschende Ereignis.|Sélectionnez l’événement à supprimer.|Выберите событие для удаления.|Selecciona el evento que quieras eliminar.
+Mouse buttons can be mapped directly in Assignment.|Przyciski myszy przypiszesz w zakładce Przypisania.|Maustasten lassen sich direkt in der Tastenbelegung zuweisen.|Affectez les boutons de souris dans Affectation.|Кнопки мыши можно назначить на вкладке «Назначения».|Asigna los botones del ratón en Asignación.
+Maximum 80 events.|Maksymalnie 80 zdarzeń.|Höchstens 80 Ereignisse.|80 événements maximum.|Не более 80 событий.|Máximo de 80 eventos.
+Read your keyboard first.|Najpierw odczytaj klawiaturę.|Lesen Sie zuerst die Tastatur aus.|Lisez d’abord le clavier.|Сначала считайте данные клавиатуры.|Lee primero el teclado.
+Read the keyboard first.|Najpierw odczytaj klawiaturę.|Lesen Sie zuerst die Tastatur aus.|Lisez d’abord le clavier.|Сначала считайте данные клавиатуры.|Lee primero el teclado.
+Overwrite profile {} and all 10 shared macros? Unsaved edits will be discarded. A USB interruption may leave partial changes.|Nadpisać profil {} i wszystkie 10 wspólnych makr? Niezapisane zmiany zostaną odrzucone. Przerwanie komunikacji USB może pozostawić część zmian.|Profil {} und alle 10 gemeinsamen Makros überschreiben? Ungespeicherte Änderungen gehen verloren. Bei einer USB-Unterbrechung können Änderungen teilweise übernommen werden.|Écraser le profil {} et les 10 macros communes ? Les modifications non enregistrées seront perdues. Une coupure USB peut laisser des changements partiels.|Перезаписать профиль {} и все 10 общих макросов? Несохранённые изменения будут потеряны. При обрыве USB часть изменений может сохраниться.|¿Sobrescribir el perfil {} y las 10 macros compartidas? Se perderán los cambios sin guardar. Si se interrumpe el USB, pueden quedar cambios parciales.
+No notifications.|Brak powiadomień.|Keine Mitteilungen.|Aucune notification.|Нет уведомлений.|Sin notificaciones.
+Select a modifier.|Wybierz klawisz modyfikujący.|Wählen Sie eine Modifikatortaste.|Choisissez un modificateur.|Выберите клавишу-модификатор.|Selecciona un modificador.
+Maximum 20 groups.|Maksymalnie 20 grup.|Höchstens 20 Gruppen.|20 groupes maximum.|Не более 20 групп.|Máximo de 20 grupos.
+Complete the current pair first.|Najpierw uzupełnij bieżącą parę.|Vervollständigen Sie zuerst das aktuelle Paar.|Complétez d’abord la paire active.|Сначала дополните текущую пару.|Completa primero el par actual.
+Not enough space to record.|Brak miejsca na nagranie.|Nicht genug Platz zum Aufzeichnen.|Espace insuffisant pour enregistrer.|Недостаточно места для записи.|No hay espacio para grabar.
+Release the keys before stopping.|Zwolnij klawisze przed zatrzymaniem.|Lassen Sie vor dem Stoppen die Tasten los.|Relâchez les touches avant l’arrêt.|Отпустите клавиши перед остановкой.|Suelta las teclas antes de parar.
+Clear this macro?|Wyczyścić makro?|Dieses Makro leeren?|Vider cette macro ?|Очистить этот макрос?|¿Vaciar esta macro?
+Select a key, then choose {}.|Wybierz klawisz, a następnie „{}”.|Wählen Sie eine Taste und danach „{}“.|Choisissez une touche, puis « {} ».|Выберите клавишу, затем «{}».|Selecciona una tecla y después «{}».
+Recording cancelled on focus loss.|Anulowano nagrywanie po utracie fokusu.|Aufnahme bei Fokusverlust abgebrochen.|Enregistrement annulé à la perte de focus.|Запись отменена при потере фокуса.|Grabación cancelada al perder el foco.
+Wait for USB communication to finish.|Poczekaj na zakończenie komunikacji USB.|Warten Sie, bis die USB-Kommunikation abgeschlossen ist.|Attendez la fin de la communication USB.|Дождитесь завершения обмена по USB.|Espera a que termine la comunicación USB.
+Discard unsaved edits and exit?|Odrzucić niezapisane zmiany i zamknąć aplikację?|Ungespeicherte Änderungen verwerfen und beenden?|Ignorer les modifications et quitter ?|Выйти без сохранения изменений?|¿Descartar cambios y salir?
+Cannot open the application window.|Nie można otworzyć okna aplikacji.|Das Anwendungsfenster kann nicht geöffnet werden.|Impossible d’ouvrir la fenêtre de l’application.|Не удалось открыть окно приложения.|No se puede abrir la ventana.
+Arrows adjust by 1%. USB saves the nearest 25%.|Strzałki zmieniają o 1%. Zapis USB zaokrągla do 25%.|Pfeile ändern um 1 %. USB speichert in 25-%-Schritten.|Flèches : pas de 1 %. Enregistrement USB par pas de 25 %. |Стрелки меняют на 1%. По USB сохраняется с шагом 25%.|Las flechas ajustan un 1 %. Por USB se guarda en pasos del 25 %.
+Invalid profile.|Nieprawidłowy profil.|Ungültiges Profil.|Profil non valide.|Недопустимый профиль.|Perfil no válido.
+Activate this profile first in Settings.|Najpierw aktywuj ten profil w Ustawieniach.|Aktivieren Sie zuerst dieses Profil in den Einstellungen.|Activez d’abord ce profil dans les paramètres.|Сначала активируйте профиль в настройках.|Activa primero este perfil en Ajustes.
+Active profile changed. Read the profile again.|Aktywny profil się zmienił. Odczytaj go ponownie.|Aktives Profil gewechselt. Lesen Sie das Profil erneut aus.|Le profil actif a changé. Relisez le profil.|Активный профиль изменился. Считайте профиль снова.|El perfil activo ha cambiado. Vuelve a leerlo.
+Active profile changed.|Aktywny profil się zmienił.|Aktives Profil gewechselt.|Le profil actif a changé.|Активный профиль изменился.|El perfil activo ha cambiado.
+USB verification failed.|Weryfikacja USB nie powiodła się.|USB-Prüfung fehlgeschlagen.|Échec de la vérification USB.|Ошибка проверки USB.|Falló la verificación USB.
+Profile change was not confirmed.|Klawiatura nie potwierdziła zmiany profilu.|Profilwechsel wurde nicht bestätigt.|Le changement de profil n’a pas été confirmé.|Смена профиля не подтверждена.|No se confirmó el cambio de perfil.
+Unsupported profile settings.|Nieobsługiwane ustawienia profilu.|Nicht unterstützte Profileinstellungen.|Paramètres du profil non pris en charge.|Настройки профиля не поддерживаются.|Ajustes de perfil no compatibles.
+Invalid or damaged .delta backup.|Nieprawidłowa lub uszkodzona kopia .delta.|Ungültige oder beschädigte .delta-Sicherung.|Sauvegarde .delta non valide ou endommagée.|Недопустимая или повреждённая копия .delta.|Copia .delta no válida o dañada.
+Select two different Snap Tap keys and a priority.|Wybierz dwa różne klawisze Snap Tap i priorytet.|Wählen Sie zwei verschiedene Snap-Tap-Tasten und eine Priorität.|Choisissez deux touches Snap Tap distinctes et une priorité.|Выберите две разные клавиши Snap Tap и приоритет.|Elige dos teclas Snap Tap distintas y una prioridad.
+Cannot list Windows HID devices.|Nie można odczytać listy urządzeń HID Windows.|HID-Geräte können nicht aufgelistet werden.|Impossible de lister les périphériques HID Windows.|Не удалось получить список HID-устройств Windows.|No se pueden enumerar los dispositivos HID de Windows.
+USB devices changed. Retry the read.|Lista urządzeń USB się zmieniła. Ponów odczyt.|USB-Geräte haben sich geändert. Lesen Sie erneut aus.|Les périphériques USB ont changé. Relancez la lecture.|Список USB-устройств изменился. Повторите чтение.|Los dispositivos USB han cambiado. Repite la lectura.
+Could not apply the lighting palette: {} Read the profile again.|Nie udało się zastosować palety: {} Odczytaj ponownie profil.|Palette konnte nicht angewendet werden: {} Lesen Sie das Profil erneut aus.|Échec de l’application de la palette : {} Relisez le profil.|Не удалось применить палитру: {} Считайте профиль снова.|No se pudo aplicar la paleta: {} Vuelve a leer el perfil.
+Language|Język|Sprache|Langue|Язык|Idioma
+Apply changes|Zastosuj zmiany|Änderungen übernehmen|Appliquer les modifications|Применить изменения|Aplicar cambios
+Import settings|Importuj ustawienia|Einstellungen importieren|Importer les paramètres|Импортировать настройки|Importar ajustes
+Export settings|Eksportuj ustawienia|Einstellungen exportieren|Exporter les paramètres|Экспортировать настройки|Exportar ajustes
+Restore defaults|Przywróć ustawienia domyślne|Standardwerte wiederherstellen|Rétablir les réglages par défaut|Восстановить настройки|Restaurar valores predeterminados
+Settings applied.|Zastosowano ustawienia.|Einstellungen übernommen.|Paramètres appliqués.|Настройки применены.|Ajustes aplicados.
+Language applied. Connect a keyboard to apply USB settings.|Zmieniono język. Podłącz klawiaturę, aby zastosować ustawienia USB.|Sprache geändert. Schließen Sie eine Tastatur an, um USB-Einstellungen zu übernehmen.|Langue appliquée. Connectez un clavier pour appliquer les paramètres USB.|Язык изменён. Подключите клавиатуру, чтобы применить настройки USB.|Idioma aplicado. Conecta un teclado para aplicar los ajustes USB.
+Settings loaded. Choose Apply changes to use them.|Wczytano ustawienia. Kliknij Zastosuj zmiany.|Einstellungen geladen. Wählen Sie Änderungen übernehmen.|Paramètres chargés. Cliquez sur Appliquer les modifications.|Настройки загружены. Нажмите «Применить изменения».|Ajustes cargados. Pulsa Aplicar cambios.
+Settings exported.|Wyeksportowano ustawienia.|Einstellungen exportiert.|Paramètres exportés.|Настройки экспортированы.|Ajustes exportados.
+Defaults loaded. Choose Apply changes to use them.|Wczytano ustawienia domyślne. Kliknij Zastosuj zmiany.|Standardwerte geladen. Wählen Sie Änderungen übernehmen.|Réglages par défaut chargés. Cliquez sur Appliquer les modifications.|Настройки по умолчанию загружены. Нажмите «Применить изменения».|Valores predeterminados cargados. Pulsa Aplicar cambios.
+Invalid DeltaUI settings file.|Nieprawidłowy plik ustawień DeltaUI.|Ungültige DeltaUI-Einstellungsdatei.|Fichier de paramètres DeltaUI non valide.|Недопустимый файл настроек DeltaUI.|Archivo de ajustes de DeltaUI no válido.
+Select a regular file.|Wybierz zwykły plik.|Wählen Sie eine reguläre Datei.|Sélectionnez un fichier ordinaire.|Выберите обычный файл.|Selecciona un archivo normal.
+The selected file is too large.|Wybrany plik jest za duży.|Die ausgewählte Datei ist zu groß.|Le fichier sélectionné est trop volumineux.|Выбранный файл слишком большой.|El archivo seleccionado es demasiado grande.
+Select a file with the expected extension.|Wybierz plik z wymaganym rozszerzeniem.|Wählen Sie eine Datei mit der erwarteten Erweiterung.|Choisissez un fichier avec l’extension attendue.|Выберите файл с нужным расширением.|Selecciona un archivo con la extensión esperada.
+Restore profile {} from this backup? This includes shortcuts, repeat settings and macros shared by all profiles. Unsaved edits will be discarded. Only changed data will be written.|Przywrócić profil {} z tej kopii? Obejmuje to skróty, powtórzenia i makra wspólne dla wszystkich profili. Niezapisane zmiany zostaną odrzucone. Zapisane zostaną tylko zmienione dane.|Profil {} aus dieser Sicherung wiederherstellen? Dies umfasst Tastenkürzel, Wiederholungen und Makros, die alle Profile gemeinsam nutzen. Ungespeicherte Änderungen gehen verloren. Nur geänderte Daten werden geschrieben.|Restaurer le profil {} depuis cette sauvegarde ? Cela inclut les raccourcis, les répétitions et les macros communes à tous les profils. Les modifications non enregistrées seront perdues. Seules les données modifiées seront écrites.|Восстановить профиль {} из этой копии? Включены сочетания клавиш, повторы и общие для всех профилей макросы. Несохранённые изменения будут потеряны. Записываются только изменённые данные.|¿Restaurar el perfil {} desde esta copia? Incluye atajos, repeticiones y macros compartidas por todos los perfiles. Se descartarán los cambios sin guardar. Solo se escribirán los datos modificados.
+The backup contains unsupported keyboard settings.|Kopia zawiera nieobsługiwane ustawienia klawiatury.|Die Sicherung enthält nicht unterstützte Tastatureinstellungen.|La sauvegarde contient des réglages clavier non pris en charge.|Копия содержит неподдерживаемые настройки клавиатуры.|La copia contiene ajustes de teclado no compatibles.
+Connect a supported keyboard via USB, close other keyboard configuration apps, and retry.|Podłącz obsługiwaną klawiaturę przez USB, zamknij inne konfiguratory klawiatury i spróbuj ponownie.|Schließen Sie eine unterstützte Tastatur per USB an, schließen Sie andere Tastatur-Konfiguratoren und versuchen Sie es erneut.|Branchez un clavier compatible en USB, fermez les autres configurateurs de clavier et réessayez.|Подключите поддерживаемую клавиатуру по USB, закройте другие программы настройки клавиатуры и повторите попытку.|Conecta un teclado compatible por USB, cierra otros configuradores de teclado y vuelve a intentarlo.
+Connect only one supported keyboard.|Podłącz tylko jedną obsługiwaną klawiaturę.|Schließen Sie nur eine unterstützte Tastatur an.|Branchez un seul clavier compatible.|Подключите только одну поддерживаемую клавиатуру.|Conecta un solo teclado compatible.
+Close settings|Zamknij ustawienia|Einstellungen schließen|Fermer les paramètres|Закрыть настройки|Cerrar ajustes
