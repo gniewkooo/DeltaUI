@@ -10,6 +10,7 @@ mod matrix;
 mod model;
 mod protocol;
 mod settings;
+mod theme;
 #[cfg(test)]
 mod tests;
 mod view;
@@ -26,6 +27,7 @@ struct Scene {
     page: usize,
     profile: u8,
     detail: [usize; 3],
+    appearance: u32,
 }
 impl Scene {
     fn of(a: &App) -> Self {
@@ -35,7 +37,7 @@ impl Scene {
             3 => [a.slot, 0, 0],
             _ => [0; 3],
         };
-        Self { page: a.page, profile: a.profile.p, detail }
+        Self { page: a.page, profile: a.profile.p, detail, appearance: a.appearance.dword() }
     }
 }
 const SCENE_FADE_MS: f32 = 170.;
@@ -193,6 +195,8 @@ impl Window {
             self.overlay.blend(&fade.previous, damage, fade.alpha());
             source = self.overlay.dc;
         }
+        let theme = a.palette();
+        let appearance = a.appearance;
         if let Some(p) = a.popup.as_mut() {
             let t = p.amount();
             p.settled = !p.closing && t >= 1.;
@@ -217,7 +221,7 @@ impl Window {
                     height,
                 );
                 if height > 2. {
-                    d.frame(clip, 5. * a.s, 1.6 * a.s, 0x737373, 0x272727);
+                    d.frame(clip, (9. * a.s).min(clip.h / 2.), 1.2 * a.s, theme.border, theme.panel);
                     let row = bounds.h / p.rows as f32;
                     for j in 0..p.rows {
                         let i = p.top + j;
@@ -227,23 +231,26 @@ impl Window {
                         if end <= top {
                             continue;
                         }
-                        let line = r(bounds.x + 2., top, bounds.w - 4., end - top);
-                        if p.hover == i || p.selected == i {
-                            d.round(
-                                line,
-                                2. * a.s,
-                                if p.hover == i { 0x8eafff } else { 0x45527e },
-                            )
+                        let line = r(bounds.x + 5. * a.s, top + 1., bounds.w - 10. * a.s, (end - top - 2.).max(0.));
+                        if p.selected == i || p.hover == i {
+                            d.round(line, (6. * a.s).min(line.h * 0.5),
+                                if p.selected == i { theme.accent } else { theme.hover });
                         }
                         if line.h > row * 0.68 {
-                            d.text(
-                                r(line.x + 8. * a.s, line.y, line.w - 14. * a.s, line.h),
-                                &p.items[i],
-                                15.7 * a.s,
-                                WHITE,
-                                false,
-                                true,
-                            )
+                            let text_x = if p.list == List::Accent {
+                                let color = crate::theme::Appearance { accent: i, ..appearance }.palette().accent;
+                                d.frame(r(line.x + 8. * a.s, line.cy() - 6. * a.s, 12. * a.s, 12. * a.s),
+                                    4. * a.s, 1., theme.border, color);
+                                line.x + 29. * a.s
+                            } else { line.x + 10. * a.s };
+                            d.text(r(text_x, line.y, (line.right() - text_x - 24. * a.s).max(1.), line.h),
+                                &p.items[i], 15. * a.s, theme.text, false, p.selected == i);
+                            if p.selected == i {
+                                let x = line.right() - 17. * a.s;
+                                let y = line.cy();
+                                d.line(x - 5. * a.s, y, x - 1. * a.s, y + 4. * a.s, 1.6 * a.s, theme.text);
+                                d.line(x - 1. * a.s, y + 4. * a.s, x + 5. * a.s, y - 4. * a.s, 1.6 * a.s, theme.text);
+                            }
                         }
                     }
                     if p.items.len() > p.rows {
@@ -252,7 +259,7 @@ impl Window {
                         let end =
                             (bounds.y + (p.top + p.rows) as f32 * step).min(clip.bottom() - 2.);
                         if end > start {
-                            d.round(r(bounds.right() - 6., start, 3., end - start), 1., 0xbababa)
+                            d.round(r(bounds.right() - 6., start, 3., end - start), 1., theme.dim)
                         }
                     }
                 }
@@ -529,8 +536,9 @@ fn main() {
             dialog(0, "Cannot open the application window.", false);
             return;
         }
-        DwmSetWindowAttribute(hwnd, 20, &1, 4);
         let mut window = Window::new(hwnd);
+        let dark = i32::from(!window.app.appearance.light);
+        DwmSetWindowAttribute(hwnd, 20, &dark, 4);
         window.app.start(Job::Init);
         WINDOW.with(|v| *v.borrow_mut() = Some(window));
         ShowWindow(hwnd, 5);

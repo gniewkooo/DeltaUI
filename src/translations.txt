@@ -181,3 +181,13 @@ The backup contains unsupported keyboard settings.|Kopia zawiera nieobsługiwane
 Connect a supported keyboard via USB, close other keyboard configuration apps, and retry.|Podłącz obsługiwaną klawiaturę przez USB, zamknij inne konfiguratory klawiatury i spróbuj ponownie.|Schließen Sie eine unterstützte Tastatur per USB an, schließen Sie andere Tastatur-Konfiguratoren und versuchen Sie es erneut.|Branchez un clavier compatible en USB, fermez les autres configurateurs de clavier et réessayez.|Подключите поддерживаемую клавиатуру по USB, закройте другие программы настройки клавиатуры и повторите попытку.|Conecta un teclado compatible por USB, cierra otros configuradores de teclado y vuelve a intentarlo.
 Connect only one supported keyboard.|Podłącz tylko jedną obsługiwaną klawiaturę.|Schließen Sie nur eine unterstützte Tastatur an.|Branchez un seul clavier compatible.|Подключите только одну поддерживаемую клавиатуру.|Conecta un solo teclado compatible.
 Close settings|Zamknij ustawienia|Einstellungen schließen|Fermer les paramètres|Закрыть настройки|Cerrar ajustes
+Dark|Ciemny|Dunkel|Sombre|Тёмная|Oscuro
+Light|Jasny|Hell|Clair|Светлая|Claro
+Theme|Motyw|Design|Thème|Тема|Tema
+Accent color|Kolor akcentu|Akzentfarbe|Couleur d'accent|Цвет акцента|Color de acento
+Blue|Niebieski|Blau|Bleu|Синий|Azul
+Rose|Różowy|Rosé|Rose|Розовый|Rosa
+Sage|Szałwiowy|Salbei|Sauge|Шалфейный|Salvia
+Lavender|Lawendowy|Lavendel|Lavande|Лавандовый|Lavanda
+Peach|Brzoskwiniowy|Pfirsich|Pêche|Персиковый|Melocotón
+Teal|Turkusowy|Türkis|Turquoise|Бирюзовый|Turquesa

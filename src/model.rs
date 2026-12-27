@@ -155,6 +155,8 @@ pub enum List {
     Poll,
     Debounce,
     Language,
+    Theme,
+    Accent,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Number {
@@ -204,6 +206,7 @@ pub enum Act {
     Event(usize),
     Scroll(i32),
     MouseBinding,
+    AccentPreset(usize),
 }
 #[derive(Clone)]
 pub struct Hit {
@@ -349,6 +352,7 @@ pub struct KeySelection {
 }
 pub struct App {
     pub settings: crate::settings::Settings,
+    pub appearance: crate::theme::Appearance,
     pub settings_hardware_staged: bool,
     pub window: H,
     pub profile: Profile,
@@ -420,6 +424,9 @@ impl App {
             profile: demo(2),
             original: None,
             settings: crate::settings::Settings::defaults(crate::i18n::current()),
+            appearance: if window == 0 { crate::theme::Appearance::default() } else {
+                crate::theme::Appearance::from_dword(crate::i18n::preference("Appearance").unwrap_or(0))
+            },
             settings_hardware_staged: false,
             page: 1,
             page_before_settings: 1,
@@ -479,6 +486,23 @@ impl App {
         };
         a.unpack();
         a
+    }
+    pub fn palette(&self) -> crate::theme::Palette {
+        self.appearance.palette()
+    }
+    pub fn set_appearance(&mut self, appearance: crate::theme::Appearance) {
+        let appearance = crate::theme::Appearance::from_dword(appearance.dword());
+        if self.window != 0 {
+            if let Err(error) = crate::i18n::set_preference("Appearance", appearance.dword()) {
+                self.note(error, true);
+                return;
+            }
+            // Only the title-bar appearance of this window is changed.
+            let dark = i32::from(!appearance.light);
+            unsafe { DwmSetWindowAttribute(self.window, 20, &dark, 4); }
+        }
+        self.appearance = appearance;
+        self.dirty = true;
     }
     pub fn online(&self) -> bool {
         self.original.is_some()

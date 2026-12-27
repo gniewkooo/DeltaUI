@@ -26,6 +26,8 @@ internetu ani .NET.
 
 ## Ustawienia aplikacji
 
+Ustawienia wyglądu pozwalają wybrać jasny lub ciemny motyw i jeden z sześciu pastelowych akcentów. Są przechowywane lokalnie w HKCU, bez zmieniania pliku ustawień klawiatury lub kolorów RGB wysyłanych do sprzętu.
+
 Zmiana widoku, kategorii i głównych opcji wykorzystuje krótkie płynne przejście. Przy wyłączonych animacjach systemu Windows przejścia widoków są natychmiastowe.
 
 Wybierz język, częstotliwość odpytywania i eliminację drgań, a następnie kliknij

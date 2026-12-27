@@ -133,6 +133,8 @@ impl App {
                 self.settings_hardware_staged = true;
             }
             List::Language => self.settings.language = i,
+            List::Theme => self.set_appearance(crate::theme::Appearance { light: i == 1, ..self.appearance }),
+            List::Accent => self.set_appearance(crate::theme::Appearance { accent: i, ..self.appearance }),
         }
         self.dirty = true;
     }
@@ -399,6 +401,7 @@ impl App {
                 }
             }
             AssignMacro => self.bind(1281 + self.assigned as u16),
+            AccentPreset(accent) => self.set_appearance(crate::theme::Appearance { accent, ..self.appearance }),
             Multi => self.edit(format!(
                 "multi {e} {}",
                 if self.profile.blocks[0][38 + e] == 8 {

@@ -1340,3 +1340,34 @@ fn native_scene_blend_preserves_unaffected_pixels_and_fades_colors() {
     let blue = mixed & 255;
     assert!((120..=136).contains(&red) && (120..=136).contains(&blue));
 }
+
+
+#[test]
+fn appearance_presets_are_local_and_settings_controls_fit() {
+    use crate::{draw::*, model::{Act, App, List}, theme::{Appearance, ACCENTS}};
+    for light in [false, true] {
+        for accent in 0..ACCENTS.len() {
+            let appearance = Appearance { light, accent };
+            assert_eq!(Appearance::from_dword(appearance.dword()), appearance);
+            let palette = appearance.palette();
+            assert_ne!(palette.accent, palette.bg);
+        }
+    }
+    assert_eq!(Appearance::from_dword(u32::MAX), Appearance::default());
+    let mut a = App::new(0);
+    a.page = 5;
+    let profile = a.profile.blocks.clone();
+    a.set_appearance(Appearance { light: true, accent: 2 });
+    assert_eq!(profile, a.profile.blocks);
+    for (w, h) in [(760, 590), (1366, 700), (1920, 960)] {
+        let mut d = Surface::new(w, h);
+        a.render(&mut d);
+        for action in [Act::Select(List::Theme), Act::Select(List::Accent), Act::AccentPreset(5)] {
+            let hit = a.hits.iter().find(|h| h.act == action).expect("Appearance control");
+            assert!(hit.rect.x >= 0. && hit.rect.right() <= w as f32);
+            assert!(hit.rect.y >= 0. && hit.rect.bottom() <= h as f32);
+        }
+        let pixel = d.pixels()[0] & 0x00ffffff;
+        assert_eq!(pixel, a.palette().header);
+    }
+}

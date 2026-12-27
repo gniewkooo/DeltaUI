@@ -59,6 +59,25 @@ pub fn installed_language() -> usize {
         .map_or(0, language_index)
 }
 
+pub fn preference(key: &str) -> Option<u32> {
+    let path = crate::win::wide(PREFERENCES_KEY);
+    let name = crate::win::wide(key);
+    let mut value = 0u32;
+    let mut size = 4;
+    let result = unsafe {
+        RegGetValueW(HKCU, path.as_ptr(), name.as_ptr(), 16, std::ptr::null_mut(),
+            (&mut value as *mut u32).cast(), &mut size)
+    };
+    (result == 0 && size == 4).then_some(value)
+}
+
+pub fn set_preference(key: &str, value: u32) -> crate::protocol::Res<()> {
+    let path = crate::win::wide(PREFERENCES_KEY);
+    let name = crate::win::wide(key);
+    let result = unsafe { RegSetKeyValueW(HKCU, path.as_ptr(), name.as_ptr(), 4, &value, 4) };
+    if result == 0 { Ok(()) } else { Err(std::io::Error::from_raw_os_error(result).to_string()) }
+}
+
 fn preferred_language() -> usize {
     let path = crate::win::wide(PREFERENCES_KEY);
     let name = crate::win::wide("Language");

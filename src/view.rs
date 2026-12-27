@@ -242,6 +242,8 @@ pub fn options(list: List) -> Vec<String> {
             "Neutral",
         ]),
         List::Language => crate::settings::LANGUAGES.map(str::to_owned).to_vec(),
+        List::Theme => strings(&crate::theme::MODES),
+        List::Accent => strings(&crate::theme::ACCENTS),
         List::Poll => strings(&["125 Hz", "250 Hz", "500 Hz", "1000 Hz"]),
         List::Debounce => strings(&["0 ms", "2 ms", "8 ms", "12 ms"]),
     }
@@ -284,6 +286,8 @@ impl App {
             List::Poll => self.settings.rate.saturating_sub(1) as usize,
             List::Debounce => self.settings.debounce as usize,
             List::Language => self.settings.language,
+            List::Theme => usize::from(self.appearance.light),
+            List::Accent => self.appearance.accent,
         }
     }
     fn hit(&mut self, b: R, act: Act, tip: &str) {
@@ -309,20 +313,20 @@ impl App {
                 b,
                 b.w * 0.14,
                 if on {
-                    BLUE
+                    self.palette().accent
                 } else if hover {
-                    0x3b3e45
+                    self.palette().hover
                 } else {
-                    0x292a2c
+                    self.palette().control
                 },
             );
         }
         let color = if on || hover {
-            WHITE
+            self.palette().text
         } else if matches!(act, Import | Export) {
-            0x6577de
+            self.palette().accent_line
         } else {
-            0x808188
+            self.palette().dim
         };
         symbol(
             d,
@@ -333,18 +337,18 @@ impl App {
         self.hit(b, act, tip)
     }
     fn button(&mut self, d: &mut Surface, b: R, act: Act, label: &str, on: bool) {
-        let c = if self.page == 5 {
+        let c = if self.page == 5 && !self.appearance.light {
             match (on, self.hover == Some(act)) {
                 (_, true) => 0x383a3d,
                 (true, false) => 0x2d3034,
                 (false, false) => 0x252628,
             }
         } else if on {
-            BLUE
+            self.palette().accent
         } else if self.hover == Some(act) {
-            0x777779
+            self.palette().hover
         } else {
-            BTN
+            self.palette().button
         };
         d.round(b, (9. * self.s).min(b.h / 4.), c);
         let label = tr(label);
@@ -352,63 +356,40 @@ impl App {
             .min(b.h * 0.55)
             .min(b.w / (label.chars().count().max(1) as f32 * 0.57))
             .max(9.);
-        d.text(b, label, size, WHITE, true, false);
+        d.text(b, label, size, self.palette().text, true, false);
         self.hit(b, act, "");
     }
     fn select(&mut self, d: &mut Surface, b: R, list: List) {
         let vals = options(list);
         let i = self.index(list);
         let s = self.s;
-        let active = self.hover == Some(Select(list))
-            || self
-                .popup
-                .as_ref()
-                .is_some_and(|p| p.list == list && !p.closing);
-        let profile = list == List::Profile;
-        let color = if matches!(list,List::Priority(k) if k==self.group) {
-            BLUE
-        } else if profile {
-            0x141414
-        } else {
-            0x020202
-        };
-        d.frame(
-            b,
-            4. * s,
-            if profile { 2. * s } else { 1. },
-            if active {
-                0xaaaaaa
-            } else if profile {
-                0x494949
-            } else {
-                0x69696b
-            },
-            color,
-        );
+        let theme = self.palette();
+        let open = self.popup.as_ref().is_some_and(|p| p.list == list && !p.closing);
+        let active = self.hover == Some(Select(list)) || open;
+        let chosen = matches!(list, List::Priority(k) if k == self.group);
+        let color = if chosen { theme.accent } else if active { theme.control } else { theme.input };
+        d.frame(b, (9. * s).min(b.h * 0.25), 1.2 * s,
+            if active { theme.accent_line } else { theme.border }, color);
         let size = match list {
-            List::Slot => 21.,
+            List::Slot => 19.,
             List::Priority(_) | List::Repeat | List::AssignMacro => 14.,
             _ => 16.,
         } * s;
         let text = vals.get(i).map_or("—", String::as_str);
-        let gap = if profile { 39. * s } else { 22. * s };
-        d.text(
-            r(b.x + 9. * s, b.y, b.w - gap - 19. * s, b.h),
-            text,
-            size,
-            WHITE,
-            false,
-            !profile,
-        );
-        let cx = b.right() - gap;
+        let gap = 20. * s;
+        let left = if list == List::Accent {
+            let chip = crate::theme::Appearance { accent: self.appearance.accent, ..self.appearance }.palette();
+            d.round(r(b.x + 10. * s, b.cy() - 6. * s, 12. * s, 12. * s), 4. * s, chip.accent);
+            30. * s
+        } else { 12. * s };
+        d.text(r(b.x + left, b.y, (b.w - left - 2. * gap).max(1.), b.h),
+            text, size, theme.text, false, false);
+        let x = b.right() - gap;
         let y = b.cy();
-        for j in 0..(8. * s).round() as i32 {
-            let w = (8. * s - j as f32).max(1.);
-            d.fill(
-                r(cx - w, y - 3. * s + j as f32, w * 2., 1.),
-                if active { 0xdadada } else { 0x808080 },
-            )
-        }
+        let dy = if open { -3.2 * s } else { 3.2 * s };
+        let ink = if active { theme.accent_line } else { theme.dim };
+        d.line(x - 5. * s, y - dy / 2., x, y + dy, 1.7 * s, ink);
+        d.line(x, y + dy, x + 5. * s, y - dy / 2., 1.7 * s, ink);
         self.hit(b, Select(list), "");
     }
     fn number(&mut self, d: &mut Surface, b: R, n: Number, value: u16) {
@@ -420,10 +401,10 @@ impl App {
             b,
             3. * self.s,
             1.,
-            if editing.is_some() { BLUE } else { 0x484848 },
-            0x070707,
+            if editing.is_some() { self.palette().accent_line } else { self.palette().border },
+            self.palette().input,
         );
-        d.text(b, &text, 16. * self.s, WHITE, true, false);
+        d.text(b, &text, 16. * self.s, self.palette().text, true, false);
         self.hit(b, Num(n), "Type a number");
     }
     fn board(&mut self, d: &mut Surface, b: R, mini: bool, frame: Option<crate::lighting::Frame>, record_hits: bool) {
@@ -496,9 +477,9 @@ impl App {
                             .map_or(self.selected == Some(i), |keys| keys[i]);
                 if self.held[i] || selected || paired {
                     let border = if self.held[i] {
-                        0x1895ed
+                        self.palette().accent_line
                     } else if selected {
-                        BLUE
+                        self.palette().accent_line
                     } else {
                         0x248461
                     };
@@ -625,13 +606,13 @@ impl App {
         let title = top + height * 0.056;
         let size = 47. * s;
         let panel = r(left, top + height * 0.531, width, height * 0.469 - 16. * s);
-        d.fill(r(0., 0., w, h), BG);
-        d.fill(r(0., 0., w, head), 0x18191b);
+        d.fill(r(0., 0., w, h), self.palette().bg);
+        d.fill(r(0., 0., w, head), self.palette().header);
         d.text(
             r(23. * s, 0., 200. * s, head),
             "DeltaUI",
             20. * s,
-            WHITE,
+            self.palette().text,
             false,
             true,
         );
@@ -653,7 +634,7 @@ impl App {
             r(230. * s, 0., w - 445. * s, head),
             &status,
             14. * s,
-            if self.error { 0xffb5aa } else { 0xbcc5de },
+            if self.error { self.palette().error } else { self.palette().status },
             true,
             false,
         );
@@ -679,7 +660,7 @@ impl App {
         }
         if !compact || self.page != 5 {
             let (px, py, pw, nx, ny, nw) = if compact {
-                d.fill(r(0., head, w, 58. * s), 0x141414);
+                d.fill(r(0., head, w, 58. * s), self.palette().side);
                 (
                     left,
                     head + 8. * s,
@@ -689,14 +670,14 @@ impl App {
                     330. * s,
                 )
             } else {
-                d.fill(r(main, head, side, h - head), 0x141414);
+                d.fill(r(main, head, side, h - head), self.palette().side);
                 let x = main + side * 0.1;
                 let sw = side * 0.8;
                 d.text(
                     r(x, head + 14. * s, sw, 30. * s),
                     "Keyboard",
                     16. * s,
-                    WHITE,
+                    self.palette().text,
                     false,
                     false,
                 );
@@ -713,7 +694,7 @@ impl App {
                     r(x, y - 42. * s, sw, 30. * s),
                     "Current Profile",
                     16. * s,
-                    WHITE,
+                    self.palette().text,
                     false,
                     false,
                 );
@@ -721,7 +702,7 @@ impl App {
                     r(x, y + 64. * s, sw, 24. * s),
                     "Tools",
                     16. * s,
-                    WHITE,
+                    self.palette().text,
                     false,
                     false,
                 );
@@ -785,7 +766,7 @@ impl App {
                 r(left + 65. * s, title - size / 2., 200. * s, size),
                 PAGES[self.page],
                 23. * s,
-                WHITE,
+                self.palette().text,
                 false,
                 false,
             );
@@ -838,25 +819,25 @@ impl App {
                     (b.right(), b.bottom(), b.x, b.bottom()),
                     (b.x, b.bottom(), b.x, b.y),
                 ] {
-                    d.line(x1, y1, x2, y2, 1.5 * s, BLUE);
+                    d.line(x1, y1, x2, y2, 1.5 * s, self.palette().accent);
                 }
             }
         }
         if let Some(act) = self.focus {
             if let Some(hit) = self.hits.iter().find(|h| h.act == act) {
                 let b = hit.rect;
-                d.round(r(b.x, b.bottom() + 1., b.w, 2.), 1., 0x94baff)
+                d.round(r(b.x, b.bottom() + 1., b.w, 2.), 1., self.palette().accent_line)
             }
         }
         if let Some((text, anchor)) = &self.tip {
             if let Some(Key(i)) = self.hover {
                 let rgb = self.color(i);
                 let tip = r(anchor.cx() - 83. * s, anchor.y - 44. * s, 166. * s, 38. * s);
-                d.round(tip, 6. * s, PANEL);
+                d.round(tip, 6. * s, self.palette().panel);
                 d.frame(r(tip.x + 7. * s, tip.y + 6. * s, 26. * s, 26. * s),
-                    4. * s, 1., DIM, rgb);
+                    4. * s, 1., self.palette().dim, rgb);
                 d.text(r(tip.x + 39. * s, tip.y, 122. * s, tip.h),
-                    &format!("{text}  #{rgb:06X}"), 14. * s, WHITE, true, true);
+                    &format!("{text}  #{rgb:06X}"), 14. * s, self.palette().text, true, true);
                 return;
             }
             let width = (text.chars().count() as f32 * 8.6 + 22.) * s;
@@ -870,8 +851,8 @@ impl App {
                 width,
                 36. * s,
             );
-            d.round(tip, 5. * s, BLUE);
-            d.text(tip, text, 16. * s, WHITE, true, false);
+            d.round(tip, 5. * s, self.palette().accent);
+            d.text(tip, text, 16. * s, self.palette().text, true, false);
         }
     }
 
@@ -895,17 +876,17 @@ impl App {
         );
         let sample = r(b.x, b.y, b.w * 0.2, b.h);
         let body = r(b.x + b.w * 0.22, b.y, b.w * 0.78, b.h);
-        d.round(sample, 11. * s, PANEL);
-        d.round(body, 11. * s, PANEL);
+        d.round(sample, 11. * s, self.palette().panel);
+        d.round(body, 11. * s, self.palette().panel);
         let key = r(sample.cx() - 40. * s, b.y + b.h * 0.07, 80. * s, 80. * s);
-        d.frame(key, 5. * s, 3. * s, 0xaaaaaa, BTN);
+        d.frame(key, 5. * s, 3. * s, self.palette().border, self.palette().button);
         if let Some(i) = self.selected {
-            d.text(key, LABELS[i], 15. * s, WHITE, true, false);
+            d.text(key, LABELS[i], 15. * s, self.palette().text, true, false);
             d.text(
                 r(sample.x + 4., key.bottom() + 7. * s, sample.w - 8., 40. * s),
                 &description(self.binding()),
                 15. * s,
-                WHITE,
+                self.palette().text,
                 true,
                 false,
             );
@@ -1032,7 +1013,7 @@ impl App {
                         r(x, y + 17. * s, w * 0.29, h),
                         label,
                         16. * s,
-                        WHITE,
+                        self.palette().text,
                         false,
                         false,
                     );
@@ -1043,7 +1024,7 @@ impl App {
                         r(x + w * 0.6, y + 17. * s, fw, h),
                         "Repeat count",
                         16. * s,
-                        WHITE,
+                        self.palette().text,
                         false,
                         false,
                     );
@@ -1097,7 +1078,7 @@ impl App {
     }
     fn lighting(&mut self, d: &mut Surface, b: R) {
         let s = self.s;
-        d.round(b, 11. * s, PANEL);
+        d.round(b, 11. * s, self.palette().panel);
         let x = b.x + 20. * s;
         let cfg = self.profile.blocks[0];
         let e = cfg[9] as usize;
@@ -1128,7 +1109,7 @@ impl App {
             r(x, y, 180. * s, 24. * s),
             "Brightness",
             16. * s,
-            WHITE,
+            self.palette().text,
             false,
             false,
         );
@@ -1136,7 +1117,7 @@ impl App {
             r(lx, y, 180. * s, 24. * s),
             if e == 14 { "Select Area" } else { "Speed" },
             16. * s,
-            WHITE,
+            self.palette().text,
             false,
             false,
         );
@@ -1157,12 +1138,12 @@ impl App {
         let a = r(x + 14. * s, y + 60. * s, b.w * 0.33 - 101. * s, 11. * s);
         let percent = self.brightness_percent[e];
         let t = a.w * percent as f32 / 100.;
-        d.round(a, 6. * s, 0x555555);
-        d.round(r(a.x, a.y, t, a.h), 6. * s, BLUE);
+        d.round(a, 6. * s, self.palette().control);
+        d.round(r(a.x, a.y, t, a.h), 6. * s, self.palette().accent);
         d.round(
             r(a.x + t - 9. * s, a.cy() - 9. * s, 18. * s, 18. * s),
             9. * s,
-            WHITE,
+            self.palette().text,
         );
         self.hit(
             r(a.x, a.cy() - 16. * s, a.w, 32. * s),
@@ -1173,11 +1154,11 @@ impl App {
             d,
             r(a.right() + 18. * s, a.cy() - 10. * s, 19. * s, 19. * s),
             "sun",
-            DIM,
+            self.palette().dim,
         );
         let out = r(a.right() + 44. * s, a.cy() - 18. * s, 65. * s, h);
-        d.frame(out, 5. * s, 1., DIM, PANEL);
-        d.text(out, &format!("{percent}%"), 16. * s, WHITE, true, false);
+        d.frame(out, 5. * s, 1., self.palette().dim, self.palette().panel);
+        d.text(out, &format!("{percent}%"), 16. * s, self.palette().text, true, false);
         let [tone, sat, val] = self.hsv;
         let palette = r(rx, y, b.w * 0.172, (b.h * 0.398).min(165. * s));
         let base = hue(tone);
@@ -1199,7 +1180,7 @@ impl App {
                     cx + x * 11. * s,
                     cy + y * 11. * s,
                     2. * s,
-                    WHITE,
+                    self.palette().text,
                 )
             }
         }
@@ -1207,7 +1188,7 @@ impl App {
         for (i, label) in ["R", "G", "B"].iter().enumerate() {
             let yy = y + i as f32 * b.h * 0.14;
             let xx = palette.right() + 15. * s;
-            d.text(r(xx, yy, 18. * s, h), label, 16. * s, WHITE, true, false);
+            d.text(r(xx, yy, 18. * s, h), label, 16. * s, self.palette().text, true, false);
             self.number(
                 d,
                 r(xx + 21. * s, yy, (b.right() - xx - 32. * s).min(78. * s), h),
@@ -1220,7 +1201,7 @@ impl App {
             r(rx, cy - 16. * s, 52. * s, 32. * s),
             "Basic",
             15. * s,
-            WHITE,
+            self.palette().text,
             false,
             false,
         );
@@ -1240,18 +1221,18 @@ impl App {
     fn snap_view(&mut self, d: &mut Surface, b: R) {
         let s = self.s;
         let b = r(b.x + 22. * s, b.y, b.w - 22. * s, b.h);
-        d.round(b, 11. * s, PANEL);
+        d.round(b, 11. * s, self.palette().panel);
         let cy = b.y + b.h * 0.10;
         d.text(
             r(b.x + 36. * s, cy - 20. * s, 150. * s, 40. * s),
             "Key Priority",
             18. * s,
-            WHITE,
+            self.palette().text,
             false,
             true,
         );
         let toggle = r(b.x + b.w * 0.18, cy - 17. * s, 60. * s, 34. * s);
-        d.round(toggle, 17. * s, if self.enabled { BLUE } else { 0x808080 });
+        d.round(toggle, 17. * s, if self.enabled { self.palette().accent } else { 0x808080 });
         d.round(
             r(
                 toggle.x + if self.enabled { 29. * s } else { 3. * s },
@@ -1260,7 +1241,7 @@ impl App {
                 28. * s,
             ),
             14. * s,
-            WHITE,
+            self.palette().text,
         );
         self.hit(toggle, Enable, "Key Priority");
         for (offset, text, width) in [
@@ -1275,9 +1256,9 @@ impl App {
                 44. * s,
             );
             if text != "+" {
-                d.frame(k, 5. * s, 1.5 * s, 0x777777, PANEL)
+                d.frame(k, 5. * s, 1.5 * s, self.palette().border, self.palette().panel)
             }
-            d.text(k, text, 18. * s, WHITE, true, false);
+            d.text(k, text, 18. * s, self.palette().text, true, false);
         }
         self.icon(
             d,
@@ -1289,7 +1270,7 @@ impl App {
             false,
         );
         let y = b.y + b.h * 0.2;
-        d.fill(r(b.x, y, b.w, 1.6 * s), 0x878787);
+        d.fill(r(b.x, y, b.w, 1.6 * s), self.palette().border);
         for (i, text) in [
             "Select 2 keys from your keyboard.",
             "Key Priority monitors 2 selected keys.",
@@ -1306,7 +1287,7 @@ impl App {
                 ),
                 text,
                 15. * s,
-                WHITE,
+                self.palette().text,
                 false,
                 false,
             )
@@ -1323,7 +1304,7 @@ impl App {
                 r(sq.x, sq.y - 35. * s, sq.w, 26. * s),
                 &message("Key {}", &[&n]),
                 15. * s,
-                WHITE,
+                self.palette().text,
                 true,
                 false,
             );
@@ -1331,11 +1312,11 @@ impl App {
                 sq,
                 10. * s,
                 2. * s,
-                if n == self.target { BLUE } else { BTN },
-                BTN,
+                if n == self.target { self.palette().accent } else { self.palette().button },
+                self.palette().button,
             );
             let value = self.pairs.get(self.group).map_or(0, |p| p[n]);
-            d.text(sq, &key_name(value), 17. * s, WHITE, true, false);
+            d.text(sq, &key_name(value), 17. * s, self.palette().text, true, false);
             self.hit(sq, Target(n), "");
         }
         let x = b.cx() + 14. * s;
@@ -1356,7 +1337,7 @@ impl App {
         for i in self.scroll..(self.scroll + self.visible).min(self.pairs.len()) {
             let line = r(x, start + step * (i - self.scroll) as f32, w, step - 6. * s);
             let pair = self.pairs[i];
-            d.round(line, 3. * s, if self.group == i { BLUE } else { 0x353535 });
+            d.round(line, 3. * s, if self.group == i { self.palette().accent } else { self.palette().control });
             let k = r(x, line.y, w * 0.46, line.h);
             d.text(
                 k,
@@ -1367,7 +1348,7 @@ impl App {
                     key_name(pair[2])
                 ),
                 16. * s,
-                WHITE,
+                self.palette().text,
                 true,
                 false,
             );
@@ -1405,8 +1386,8 @@ impl App {
             false,
             true,
         );
-        d.frame(list, 11. * s, 1., 0x383838, PANEL);
-        d.frame(b, 11. * s, 1., 0x383838, PANEL);
+        d.frame(list, 11. * s, 1., self.palette().border, self.palette().panel);
+        d.frame(b, 11. * s, 1., self.palette().border, self.palette().panel);
         for (i, act) in [Record, Stop].into_iter().enumerate() {
             let a = r(
                 list.x + (14. + i as f32 * 66.) * s,
@@ -1414,8 +1395,8 @@ impl App {
                 41. * s,
                 41. * s,
             );
-            d.round(a.inset(-6. * s), 27. * s, BG);
-            d.frame(a, 21. * s, 1., 0x424242, BG);
+            d.round(a.inset(-6. * s), 27. * s, self.palette().bg);
+            d.frame(a, 21. * s, 1., self.palette().border, self.palette().bg);
             if i == 0 {
                 d.round(
                     a.inset(15. * s),
@@ -1423,11 +1404,11 @@ impl App {
                     if self.recording.is_some() {
                         0xf25252
                     } else {
-                        BLUE
+                        self.palette().accent
                     },
                 )
             } else {
-                d.frame(a.inset(15. * s), 1., 1., WHITE, BG)
+                d.frame(a.inset(15. * s), 1., 1., self.palette().text, self.palette().bg)
             }
             self.hit(
                 a,
@@ -1444,7 +1425,7 @@ impl App {
                 r(list.x + 145. * s, list.y - 11. * s, 290. * s, 25. * s),
                 &message("Recording   {} / 80", &[&self.events.len()]),
                 15. * s,
-                WHITE,
+                self.palette().text,
                 false,
                 false,
             )
@@ -1466,9 +1447,9 @@ impl App {
                 line,
                 5. * s,
                 if Some(i) == self.event {
-                    BLUE
+                    self.palette().accent
                 } else {
-                    0x2a2a2d
+                    self.palette().control
                 },
             );
             for (n, v) in [
@@ -1488,7 +1469,7 @@ impl App {
                     r(line.x + line.w * n as f32 / 4., line.y, line.w / 4., line.h),
                     v,
                     16. * s,
-                    WHITE,
+                    self.palette().text,
                     true,
                     false,
                 )
@@ -1535,7 +1516,7 @@ impl App {
                 r(x, y, pitch - 8. * s, 25. * s),
                 label,
                 15.5 * s,
-                WHITE,
+                self.palette().text,
                 false,
                 false,
             );
@@ -1543,9 +1524,9 @@ impl App {
             if i == 4 {
                 self.number(d, sel, Number::Delay, self.delay)
             } else if (i == 2 && self.mouse) || (i == 3 && !self.mouse) {
-                d.frame(sel, 4. * s, 1., 0x454545, PANEL);
+                d.frame(sel, 4. * s, 1., self.palette().border, self.palette().panel);
                 if i == 3 {
-                    d.text(sel, "Left Click", 15. * s, DIM, true, false)
+                    d.text(sel, "Left Click", 15. * s, self.palette().dim, true, false)
                 }
             } else {
                 self.select(
@@ -1567,27 +1548,27 @@ impl App {
     }
     fn settings(&mut self, d: &mut Surface, b: R) {
         let s = self.s;
-        d.round(b, 11. * s, PANEL);
+        d.round(b, 11. * s, self.palette().panel);
         let x = b.x + 25. * s;
         if self.page == 5 {
             let padding = 44. * s;
             let x = b.x + padding;
             let heading = r(x, b.y + 25. * s, 36. * s, 36. * s);
-            symbol(d, heading.inset(6. * s), ICONS[5], WHITE);
+            symbol(d, heading.inset(6. * s), ICONS[5], self.palette().text);
             d.text(
                 r(heading.right() + 14. * s, heading.y, b.w - 2. * padding - 92. * s, heading.h),
                 "Settings",
                 23. * s,
-                WHITE,
+                self.palette().text,
                 false,
                 true,
             );
             let close = r(b.right() - padding - 34. * s, heading.y, 34. * s, 34. * s);
             let back = Page(self.page_before_settings);
             if self.hover == Some(back) {
-                d.round(close, 6. * s, BTN);
+                d.round(close, 6. * s, self.palette().button);
             }
-            symbol(d, close.inset(8. * s), "close", DIM);
+            symbol(d, close.inset(8. * s), "close", self.palette().dim);
             self.hit(close, back, "Close settings");
             let width = (b.w - 2. * padding).min(380. * s);
             let label_height = 18. * s;
@@ -1600,10 +1581,33 @@ impl App {
                 ("Polling rate", List::Poll),
                 ("Debounce", List::Debounce),
             ] {
-                d.text(r(x, y, width, label_height), label, 15. * s, WHITE, false, false);
+                d.text(r(x, y, width, label_height), label, 15. * s, self.palette().text, false, false);
                 y += label_height;
                 self.select(d, r(x, y, width, row), list);
                 y += row + gap;
+            }
+            // Use the existing free right column so the established hardware
+            // settings and their vertical keyboard navigation stay in place.
+            let ax = x + width + 28. * s;
+            let aw = (b.right() - padding - ax).min(380. * s);
+            if aw >= 110. * s {
+                let mut ay = b.y + 83. * s;
+                for (label, list) in [("Theme", List::Theme), ("Accent color", List::Accent)] {
+                    d.text(r(ax, ay, aw, label_height), label, 15. * s, self.palette().text, false, false);
+                    ay += label_height;
+                    self.select(d, r(ax, ay, aw, row), list);
+                    ay += row + gap;
+                }
+                let step = aw / crate::theme::ACCENTS.len() as f32;
+                for i in 0..crate::theme::ACCENTS.len() {
+                    let swatch = r(ax + i as f32 * step, ay + 2. * s, (step - 5. * s).min(32. * s), row.min(32. * s));
+                    let palette = crate::theme::Appearance { accent: i, ..self.appearance }.palette();
+                    let selected = self.appearance.accent == i;
+                    d.frame(swatch, 7. * s, if selected { 2. * s } else { 1. },
+                        if selected { palette.accent_line } else { self.palette().border },
+                        palette.accent);
+                    self.hit(swatch, AccentPreset(i), crate::theme::ACCENTS[i]);
+                }
             }
             for (label, action) in [
                 ("Apply changes", ApplySettings),
@@ -1619,7 +1623,7 @@ impl App {
             return;
         } else {
             d.text(r(x, b.y + 19. * s, b.w - 50. * s, 36. * s),
-                "Keyboard", 21. * s, WHITE, false, true);
+                "Keyboard", 21. * s, self.palette().text, false, true);
         }
         let content_width = b.w - 50. * s;
         let column = content_width / 3.;
@@ -1630,7 +1634,7 @@ impl App {
         ].into_iter().enumerate() {
             let x = x + i as f32 * column;
             d.text(r(x, b.y + 70. * s, column - 12. * s, 28. * s),
-                label, 16. * s, WHITE, false, false);
+                label, 16. * s, self.palette().text, false, false);
             self.select(d, r(x, b.y + 102. * s, (column - 12. * s).min(225. * s), 40. * s), list);
         }
         let pitch = content_width / 4.;
