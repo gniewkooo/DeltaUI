@@ -9,21 +9,27 @@ on:
         type: string
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
   publish:
     if: github.ref == 'refs/heads/main'
     runs-on: windows-latest
+    permissions:
+      contents: write
     env:
-      GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ inputs.tag }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable action
+        with:
+          toolchain: 1.101.0
           components: rust-docs
       - name: Validate release target
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           if ($env:RELEASE_TAG -notmatch '^v[0-9]+\.[0-9]+\.[0-9]+$') {
@@ -40,7 +46,7 @@ jobs:
       - name: Install NSIS
         shell: pwsh
         run: |
-          choco install nsis --yes --no-progress
+          choco install nsis --version=3.13.0 --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) NSIS | Out-File $env:GITHUB_PATH -Append -Encoding utf8
       - name: Test and build DeltaUI and its installer
@@ -53,6 +59,8 @@ jobs:
           cmd.exe /d /c 'call "%DELTA_VSDEV%" -arch=x64 -host_arch=x64 && call build.cmd && call build-installer.cmd'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package assets and publish the verified draft
+        env:
+          GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
           $version = $env:RELEASE_TAG.Substring(1)

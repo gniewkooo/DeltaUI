@@ -13,15 +13,27 @@ jobs:
       matrix:
         features: ["", "--features custom-keyboard"]
     steps:
-      - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable action
+        with:
+          toolchain: 1.101.0
+          components: rustfmt, clippy
+      - name: Record exact toolchain
+        run: rustc -Vv; cargo -V
+      - name: Check formatting (report existing debt without rewriting unrelated code)
+        continue-on-error: true
+        run: cargo fmt --all -- --check
+      - run: cargo check --locked ${{ matrix.features }}
+      - run: cargo clippy --locked --all-targets ${{ matrix.features }}
       - run: cargo test --locked ${{ matrix.features }}
       - run: cargo build --locked --release ${{ matrix.features }}
       - name: Install NSIS for the standard installer check
         if: matrix.features == ''
         shell: pwsh
         run: |
-          choco install nsis --yes --no-progress
+          choco install nsis --version=3.13.0 --yes --no-progress
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) NSIS | Out-File $env:GITHUB_PATH -Append -Encoding utf8
       - name: Build the standard installer without publishing
@@ -36,3 +48,13 @@ jobs:
           $env:DELTA_VSDEV = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
           cmd.exe /d /c 'call "%DELTA_VSDEV%" -arch=x64 -host_arch=x64 && call build-installer.cmd'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Record SHA-256 for the standard build
+        if: matrix.features == ''
+        shell: pwsh
+        run: |
+          $files = @('bin/DeltaUI.exe', 'bin/DeltaUI-Setup.exe')
+          $hashes = $files | ForEach-Object {
+            "$((Get-FileHash -LiteralPath $_ -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path $_ -Leaf)"
+          }
+          $hashes | Set-Content bin/SHA256SUMS.txt -Encoding ascii
+          $hashes | Write-Output
