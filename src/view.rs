@@ -291,6 +291,7 @@ impl App {
         }
     }
     fn hit(&mut self, b: R, act: Act, tip: &str) {
+        if !self.device_connected && !act.allowed_offline() { return; }
         self.hits.push(Hit {
             rect: b,
             act,
@@ -307,7 +308,9 @@ impl App {
         on: bool,
         plain: bool,
     ) {
-        let hover = self.hover == Some(act);
+        let enabled = self.device_connected || act.allowed_offline();
+        let on = on && enabled;
+        let hover = enabled && self.hover == Some(act);
         if !plain || on || hover {
             d.round(
                 b,
@@ -321,7 +324,7 @@ impl App {
                 },
             );
         }
-        let color = if on || hover {
+        let color = if !enabled { self.palette().border } else if on || hover {
             self.palette().text
         } else if matches!(act, Import | Export) {
             self.palette().accent_line
@@ -337,7 +340,8 @@ impl App {
         self.hit(b, act, tip)
     }
     fn button(&mut self, d: &mut Surface, b: R, act: Act, label: &str, on: bool) {
-        let c = if self.page == 5 && !self.appearance.light {
+        let enabled = self.device_connected || act.allowed_offline();
+        let c = if !enabled { self.palette().control } else if self.page == 5 && !self.appearance.light {
             match (on, self.hover == Some(act)) {
                 (_, true) => 0x383a3d,
                 (true, false) => 0x2d3034,
@@ -356,7 +360,7 @@ impl App {
             .min(b.h * 0.55)
             .min(b.w / (label.chars().count().max(1) as f32 * 0.57))
             .max(9.);
-        d.text(b, label, size, self.palette().text, true, false);
+        d.text(b, label, size, if enabled { self.palette().text } else { self.palette().dim }, true, false);
         self.hit(b, act, "");
     }
     fn select(&mut self, d: &mut Surface, b: R, list: List) {
@@ -365,8 +369,9 @@ impl App {
         let s = self.s;
         let theme = self.palette();
         let open = self.popup.as_ref().is_some_and(|p| p.list == list && !p.closing);
-        let active = self.hover == Some(Select(list)) || open;
-        let chosen = matches!(list, List::Priority(k) if k == self.group);
+        let enabled = self.device_connected || Select(list).allowed_offline();
+        let active = enabled && (self.hover == Some(Select(list)) || open);
+        let chosen = enabled && matches!(list, List::Priority(k) if k == self.group);
         let color = if chosen { theme.accent } else if active { theme.control } else { theme.input };
         d.frame(b, (9. * s).min(b.h * 0.25), 1.2 * s,
             if active { theme.accent_line } else { theme.border }, color);
@@ -383,7 +388,7 @@ impl App {
             30. * s
         } else { 12. * s };
         d.text(r(b.x + left, b.y, (b.w - left - 2. * gap).max(1.), b.h),
-            text, size, theme.text, false, false);
+            text, size, if enabled { theme.text } else { theme.dim }, false, false);
         let x = b.right() - gap;
         let y = b.cy();
         let dy = if open { -3.2 * s } else { 3.2 * s };
@@ -404,8 +409,40 @@ impl App {
             if editing.is_some() { self.palette().accent_line } else { self.palette().border },
             self.palette().input,
         );
-        d.text(b, &text, 16. * self.s, self.palette().text, true, false);
+        d.text(b, &text, 16. * self.s, if self.device_connected { self.palette().text } else { self.palette().dim }, true, false);
         self.hit(b, Num(n), "Type a number");
+    }
+    // The braided lead sits behind the rear edge. The loose USB-C plug
+    // remains visible when detached; the socket and case never move.
+    fn coil_cable(&self, d: &mut Surface, b: R) {
+        let u = b.w / 19.44;
+        if u < 5. { return; }
+        let x = b.x + b.w * 0.58;
+        let y = b.y - 0.37 * u;
+        let gap = if self.device_connected { 0. } else { 0.30 * u };
+        let tip = b.y - gap;
+        let mid = y - gap;
+        let end = x + 5.0 * u;
+        let cord = 0x60666d;
+        let edge = 0x30363c;
+        let highlight = 0x929aa1;
+        // Straight strain relief, then ten tightly coiled turns.
+        d.line(x, tip - 0.23*u, x, mid, (0.13*u).max(1.), edge);
+        d.line(x, mid, x + 0.55*u, mid, (0.13*u).max(1.), cord);
+        let start = x + 0.55*u;
+        let len = 3.55*u;
+        let mut last = (start, mid);
+        for i in 1..=100 {
+            let t = i as f32 / 100.;
+            let phase = t * std::f32::consts::TAU * 10.;
+            let next = (start + len*t + phase.sin()*0.06*u, mid + phase.sin()*0.12*u);
+            d.line(last.0, last.1, next.0, next.1, (0.14*u).max(1.), edge);
+            d.line(last.0, last.1 - 0.025*u, next.0, next.1 - 0.025*u, (0.06*u).max(1.), highlight);
+            last = next;
+        }
+        d.line(last.0, last.1, end, mid, (0.13*u).max(1.), cord);
+        d.round(r(x - 0.12*u, tip - 0.29*u, 0.24*u, 0.22*u), 0.05*u, edge);
+        d.round(r(x - 0.085*u, tip - 0.08*u, 0.17*u, 0.08*u), 0.025*u, 0xb9c0c6);
     }
     fn board(&mut self, d: &mut Surface, b: R, mini: bool, frame: Option<crate::lighting::Frame>, record_hits: bool) {
         if mini {
@@ -418,9 +455,12 @@ impl App {
             let e = (x.min(1. - x) * 19.44).min(y.min(1. - y) * 7.48);
             mix(0xd7dce1, 0xe1e6eb, (0.28 - e) * 2.5)
         });
+        if record_hits { self.coil_cable(d, b); }
+        let socket = b.x + b.w * 0.58;
+        d.round(r(socket - 0.15*unit, b.y + 0.015*unit, 0.30*unit, 0.075*unit), 0.03*unit, 0x30363c);
         let cfg = &self.profile.blocks[0];
         let effect = (cfg[9] as usize).min(EFFECTS.len() - 1);
-        let brightness = self.brightness_percent[effect] as f32 / 100.;
+        let brightness = if self.device_connected { self.brightness_percent[effect] as f32 / 100. } else { 0. };
         let multicolor = effect != 14 && cfg[38 + effect] == 8;
         let rgb_keyboard = self.rgb_keyboard();
         let caps = KEYS.map(|k| {
@@ -475,7 +515,7 @@ impl App {
                             .lighting_keys
                             .as_ref()
                             .map_or(self.selected == Some(i), |keys| keys[i]);
-                if self.held[i] || selected || paired {
+                if self.device_connected && (self.held[i] || selected || paired) {
                     let border = if self.held[i] {
                         self.palette().accent_line
                     } else if selected {
@@ -554,6 +594,7 @@ impl App {
         let scroll_lock = unsafe { GetKeyState(0x91) } & 1 != 0;
         // Keep Win Lock unlit because its hardware state is unavailable.
         for (j, active) in [caps_lock, scroll_lock, false].into_iter().enumerate() {
+            let active = active && self.device_connected;
             let bar = r(
                 b.x + 1.88 * unit,
                 b.y + (0.73 + j as f32 * 0.33) * unit,
@@ -623,7 +664,7 @@ impl App {
             let mut status = if self.online() {
                 String::new()
             } else {
-                format!("{}   ", tr("Offline preview"))
+                format!("{}   ", tr(if self.presence_seen == Some(true) { "Keyboard not ready" } else { "Keyboard disconnected" }))
             };
             if self.changed() {
                 status += tr("Unsaved");
@@ -789,7 +830,8 @@ impl App {
                 let aspect = 19.44 / 7.48;
                 let center_y = top + height * 0.307;
                 let clearance = (center_y - title - size / 2.).min(panel.y - center_y);
-                let bw = (width * width_fraction).min(2. * (clearance - 10. * s) * aspect);
+                // Leave room for the visible coil above the case.
+                let bw = (width * width_fraction).min(2. * (clearance - 10. * s) * aspect / 1.22);
                 let bh = bw / aspect;
                 self.board(
                     d,

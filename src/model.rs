@@ -208,6 +208,12 @@ pub enum Act {
     MouseBinding,
     AccentPreset(usize),
 }
+impl Act {
+    pub fn allowed_offline(self) -> bool {
+        matches!(self, Self::Page(_) | Self::Read | Self::Info | Self::ApplySettings
+            | Self::AccentPreset(_) | Self::Select(List::Language | List::Theme | List::Accent))
+    }
+}
 #[derive(Clone)]
 pub struct Hit {
     pub rect: R,
@@ -357,6 +363,9 @@ pub struct App {
     pub window: H,
     pub profile: Profile,
     pub original: Option<Profile>,
+    pub device_connected: bool,
+    pub presence_seen: Option<bool>,
+    pub presence_pending: Option<Receiver<Res<bool>>>,
     pub page: usize,
     pub page_before_settings: usize,
     pub tab: usize,
@@ -423,6 +432,9 @@ impl App {
             window,
             profile: demo(2),
             original: None,
+            device_connected: false,
+            presence_seen: None,
+            presence_pending: None,
             settings: crate::settings::Settings::defaults(crate::i18n::current()),
             appearance: if window == 0 { crate::theme::Appearance::default() } else {
                 crate::theme::Appearance::from_dword(crate::i18n::preference("Appearance").unwrap_or(0))
@@ -505,7 +517,7 @@ impl App {
         self.dirty = true;
     }
     pub fn online(&self) -> bool {
-        self.original.is_some()
+        self.device_connected && self.original.is_some()
     }
     pub fn changed(&self) -> bool {
         self.original
@@ -561,7 +573,8 @@ impl App {
         self.scroll = 0;
     }
     pub fn start(&mut self, job: Job) {
-        if self.pending.is_some() || self.recording.is_some() {
+        if self.pending.is_some() || self.recording.is_some()
+            || (!self.device_connected && !matches!(&job, Job::Init | Job::Read(_))) {
             return;
         }
         self.busy = match job {
@@ -581,6 +594,49 @@ impl App {
         });
         self.dirty = true;
     }
+    pub fn start_presence_check(&mut self) {
+        if self.window == 0 || self.presence_pending.is_some() || self.pending.is_some() {
+            return;
+        }
+        let (send, receive) = channel();
+        self.presence_pending = Some(receive);
+        let h = self.window;
+        std::thread::spawn(move || {
+            let _ = send.send(Keyboard::present());
+            unsafe { PostMessageW(h, 0x8002, 0, 0); }
+        });
+    }
+    pub fn finish_presence(&mut self) {
+        let Some(rx) = self.presence_pending.take() else { return; };
+        match rx.try_recv() {
+            Ok(Ok(present)) => {
+                // A job begun after this probe may have a newer connection state.
+                if self.pending.is_none() { self.observe_presence(present); }
+            }
+            Err(TryRecvError::Empty) => self.presence_pending = Some(rx),
+            _ => {} // A failed enumeration is not evidence of disconnection.
+        }
+    }
+    pub fn observe_presence(&mut self, present: bool) {
+        let previous = self.presence_seen.replace(present);
+        if !present {
+            if self.device_connected || previous != Some(false) {
+                self.device_connected = false;
+                self.lost_focus();
+                self.input = None;
+                self.focus = None;
+                self.selected = None;
+                self.lighting_keys = None;
+                self.note("", false);
+            }
+        } else if !self.device_connected && previous != Some(true) {
+            if self.changed() {
+                self.note("Read to reconnect.", false);
+            } else if self.window != 0 {
+                self.start(Job::Init);
+            }
+        }
+    }
     pub fn finish(&mut self) {
         let Some(rx) = self.pending.take() else {
             return;
@@ -599,6 +655,9 @@ impl App {
             Ok((data, message)) => {
                 match data {
                     Update::Full(p) => {
+                        self.device_connected = true;
+                        self.presence_seen = Some(true);
+                        self.presence_pending = None;
                         self.profile = p.clone();
                         self.original = Some(p);
                         self.unpack();
@@ -624,7 +683,11 @@ impl App {
                 }
                 self.note(message, false)
             }
-            Err(err) => self.note(err, true),
+            Err(err) => {
+                if self.device_connected { self.note(err, true); }
+                else { self.note("Read to reconnect.", false); }
+                self.start_presence_check();
+            }
         }
         self.dirty = true;
     }
@@ -680,7 +743,7 @@ impl App {
     pub fn lighting_preview_enabled(&self) -> bool {
         let cfg = &self.profile.blocks[0];
         let effect = cfg[9] as usize;
-        self.page == 2
+        self.device_connected && self.page == 2
             && self.preview_focused
             && !self.preview_minimized
             && crate::lighting::animated(effect)

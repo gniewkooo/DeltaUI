@@ -2,6 +2,8 @@
 
 ## 1.0.1 — security-hardening candidate (unreleased)
 
+- Show a braided coiled cable on the keyboard preview; it visibly detaches and RGB goes dark when the keyboard is unplugged. Hardware controls are locked until a validated read; unsaved drafts are preserved.
+
 ### Preview
 
 - Slide the main keyboard downward and fade it out over half a second on navigation to Macro or Settings.

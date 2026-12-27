@@ -28,6 +28,7 @@ struct Scene {
     profile: u8,
     detail: [usize; 3],
     appearance: u32,
+    connected: bool,
 }
 impl Scene {
     fn of(a: &App) -> Self {
@@ -37,7 +38,7 @@ impl Scene {
             3 => [a.slot, 0, 0],
             _ => [0; 3],
         };
-        Self { page: a.page, profile: a.profile.p, detail, appearance: a.appearance.dword() }
+        Self { page: a.page, profile: a.profile.p, detail, appearance: a.appearance.dword(), connected: a.device_connected }
     }
 }
 const SCENE_FADE_MS: f32 = 170.;
@@ -169,7 +170,9 @@ impl Window {
             if matches!(old.page, 0 | 1 | 2 | 4) && matches!(next.page, 3 | 5)
                 && self.app.board_bounds.w > 0.
             {
-                if let Some((snapshot, bounds)) = Surface::capture(&self.base, self.app.board_bounds) {
+                let b = self.app.board_bounds;
+                let top = b.w / 19.44 * 0.9;
+                if let Some((snapshot, bounds)) = Surface::capture(&self.base, r(b.x, b.y - top, b.w, b.h + top)) {
                     let old_bg = crate::theme::Appearance::from_dword(old.appearance).palette().bg;
                     previous.fill(bounds, old_bg);
                     self.keyboard_exit = Some(KeyboardExit {
@@ -415,6 +418,9 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 a.dirty = true
             }
             0x8001 => a.finish(),
+            0x8002 => a.finish_presence(),
+            0x0219 => a.start_presence_check(),
+            0x113 if w == 4 => a.start_presence_check(),
             7 => {
                 a.preview_focused = true;
                 a.dirty = true;
@@ -599,6 +605,7 @@ fn main() {
         window.app.start(Job::Init);
         WINDOW.with(|v| *v.borrow_mut() = Some(window));
         ShowWindow(hwnd, 5);
+        SetTimer(hwnd, 4, 1500, 0);
         let mut msg: Msg = std::mem::zeroed();
         loop {
             let animating = WINDOW.with(|v| {

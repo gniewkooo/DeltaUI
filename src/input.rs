@@ -21,6 +21,7 @@ impl App {
         }
     }
     pub fn open_list(&mut self, b: R, list: List) {
+        if !self.device_connected && !Select(list).allowed_offline() { return; }
         let mut from = 0.;
         if let Some(p) = &self.popup {
             if p.list == list {
@@ -79,6 +80,7 @@ impl App {
         self.tip = None;
     }
     fn change_list(&mut self, l: List, i: usize) {
+        if !self.device_connected && !Select(l).allowed_offline() { return; }
         self.close_list();
         if self.pending.is_some() || (self.index(l) == i && l != List::Palette) {
             return;
@@ -96,6 +98,10 @@ impl App {
                 self.scheme = i;
                 self.edit(format!("effect 14 {i}"));
                 self.sync_color();
+                if !self.device_connected {
+                    self.note("Language applied. Connect a keyboard to apply USB settings.", false);
+                    return;
+                }
                 if let Some(old) = self.original.clone() {
                     self.start(Job::SelectPalette(old, i));
                 }
@@ -150,6 +156,7 @@ impl App {
         }
     }
     pub fn save(&mut self) {
+        if !self.device_connected { return; }
         if self.incomplete() {
             self.note("Complete the Snap Tap pair before saving.", true);
             return;
@@ -218,6 +225,7 @@ impl App {
         }
     }
     pub fn commit_input(&mut self) {
+        if !self.device_connected { self.input = None; return; }
         let Some((num, s)) = self.input.take() else {
             return;
         };
@@ -277,6 +285,7 @@ impl App {
         self.update_events();
     }
     pub fn activate(&mut self, a: Act, b: R, x: f32, y: f32) {
+        if !self.device_connected && !a.allowed_offline() { return; }
         if self.recording.is_some() && a != Stop {
             return;
         }
@@ -517,6 +526,7 @@ impl App {
         self.dirty = true;
     }
     pub fn drag_to(&mut self, x: f32, y: f32) {
+        if !self.device_connected { return; }
         if let Some(selection) = &mut self.selection_drag {
             let (sx, sy) = selection.start;
             if !selection.moved && (x - sx).abs().max((y - sy).abs()) < 4. * self.s {
@@ -589,7 +599,7 @@ impl App {
         }
         self.commit_input();
         let hit = self.hit_at(x, y);
-        if self.page == 2
+        if self.device_connected && self.page == 2
             && self.profile.blocks[0][9] == 14
             && self.pending.is_none()
             && self.recording.is_none()
@@ -748,7 +758,7 @@ impl App {
                 }
                 return true;
             }
-            if self.focus == Some(Brightness) && matches!(vk, 37..=40) {
+            if self.device_connected && self.focus == Some(Brightness) && matches!(vk, 37..=40) {
                 let current = self.brightness_percent[self.profile.blocks[0][9] as usize];
                 self.set_brightness(if matches!(vk, 38 | 39) {
                     (current + 1).min(100)
@@ -773,6 +783,7 @@ impl App {
                 self.dirty = true
             }
         }
+        if !self.device_connected { return false; }
         if let Some(i) = key {
             if self.held[i] != down {
                 self.held[i] = down;

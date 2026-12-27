@@ -47,13 +47,12 @@ extern "system" {
 }
 pub struct Keyboard(std::fs::File);
 
-impl Keyboard {
-    pub fn open() -> Result<Self, String> {
+fn interfaces() -> Result<Vec<u16>, String> {
         let mut guid = [0; 4];
         let mut n = 0;
         unsafe {
             HidD_GetHidGuid(&mut guid);
-            if CM_Get_Device_Interface_List_SizeW(&mut n, &guid, null(), 0) != 0 || n == 0 {
+            if CM_Get_Device_Interface_List_SizeW(&mut n, &guid, null(), 0) != 0 || n == 0 || n > 1_048_576 {
                 return Err("Cannot list Windows HID devices.".into());
             }
         }
@@ -61,6 +60,18 @@ impl Keyboard {
         if unsafe { CM_Get_Device_Interface_ListW(&guid, null(), paths.as_mut_ptr(), n, 0) } != 0 {
             return Err("USB devices changed. Retry the read.".into());
         }
+    Ok(paths)
+}
+
+impl Keyboard {
+    /// A read-only presence hint. Matching the path does not authorize USB writes;
+    /// a complete validated profile read is still required.
+    pub fn present() -> Result<bool, String> {
+        Ok(interfaces()?.split(|&v| v == 0)
+            .any(|path| DEVICE.matches_path(&String::from_utf16_lossy(path))))
+    }
+    pub fn open() -> Result<Self, String> {
+        let paths = interfaces()?;
         let mut found = None;
         for path in paths.split(|&v| v == 0) {
             if !DEVICE.matches_path(&String::from_utf16_lossy(path)) {

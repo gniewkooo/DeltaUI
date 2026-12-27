@@ -208,7 +208,7 @@ fn connected_keyboard() -> Res<()> {
     let mut k = Keyboard::open()?;
     let p = active(&mut k)?;
     let data = Profile::read(&mut k, p)?;
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     app.profile = data.clone();
     app.unpack();
     println!("Effect {}, slot {}, F1 #{:06X}, F3 #{:06X}", data.blocks[0][9],
@@ -224,7 +224,7 @@ fn connected_keyboard() -> Res<()> {
 use super::{draw::*, model::*, win::*, Window};
 use std::time::{Duration, Instant};
 fn lighting_app() -> App {
-    let mut a = App::new(0);
+    let mut a = App::new(0); a.device_connected = true;
     a.activate(Act::Page(2), R::default(), 0., 0.);
     a.edit("effect 14 0".into());
     let mut canvas = Surface::new(1366, 700);
@@ -339,7 +339,7 @@ fn lighting_selection_is_limited_to_custom_and_unblocked_ui() {
 }
 #[test]
 fn native_controls() {
-    let mut a = App::new(0);
+    let mut a = App::new(0); a.device_connected = true;
     let mut canvas = Surface::new(1366, 700);
     a.render(&mut canvas);
     let mut tap = |a: &mut App, act: Act| {
@@ -393,7 +393,7 @@ fn native_controls() {
 }
 #[test]
 fn preview_calibration_keeps_hardware_values_intact() {
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     app.edit("effect 14 4\nrgb 4 5 255 255 255\nrgb 4 6 255 0 0\nrgb 4 18 255 30 0".into());
     app.unpack();
     let before = app.profile.export().unwrap();
@@ -416,7 +416,7 @@ fn preview_calibration_keeps_hardware_values_intact() {
 
 #[test]
 fn similar_function_key_colors_stay_distinct() {
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     app.edit("effect 14 4\nrgb 4 6 255 0 0\nrgb 4 18 255 30 0".into());
     app.unpack();
     let mut canvas = Surface::new(1673, 879);
@@ -439,7 +439,7 @@ fn similar_function_key_colors_stay_distinct() {
 
 #[test]
 fn lighting_follows_profile_across_keyboard_pages() {
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     let mut canvas = Surface::new(1366, 700);
     app.edit("effect 5 0\ncolor 255 0 0\nmulti 5 0".into());
     for page in [2, 1, 4, 0] {
@@ -477,7 +477,7 @@ fn lighting_follows_profile_across_keyboard_pages() {
 
 #[test]
 fn native_layout() {
-    let mut a = App::new(0);
+    let mut a = App::new(0); a.device_connected = true;
     for (w, h) in [
         (744, 551),
         (999, 645),
@@ -533,7 +533,7 @@ fn native_render() -> std::io::Result<()> {
         (744, 551, 3, 0),
         (744, 551, 2, 0),
     ] {
-        let mut window = Window::new(0);
+        let mut window = Window::new(0); window.app.device_connected = true;
         let mut out = Surface::new(w, h);
         window.app.page = page;
         window.app.tab = tab;
@@ -623,7 +623,7 @@ fn native_window_lifecycle() {
 
 #[test]
 fn menu_finishes_after_a_delayed_frame() {
-    let mut window = Window::new(0);
+    let mut window = Window::new(0); window.app.device_connected = true;
     let out = Surface::new(1000, 620);
     let area = r(0., 0., 1000., 620.).px();
     window.paint(out.dc, area, 1000, 620);
@@ -888,7 +888,7 @@ fn profile3_all_options() -> Res<()> {
 
 #[test]
 fn assignment_categories_restore_and_macro_edit_controls() {
-    let mut a = App::new(0);
+    let mut a = App::new(0); a.device_connected = true;
     let b = R::default();
     a.page = 1;
     a.selected = Some(17);
@@ -1130,7 +1130,7 @@ fn writes_ignore_report_headers_and_unused_payload_padding() {
 
 #[test]
 fn settings_page_has_language_and_settings_actions_without_keyboard_preview() {
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     app.activate(Act::Page(2), R::default(), 0., 0.);
     app.activate(Act::Page(5), R::default(), 0., 0.);
     for (width, height) in [(900, 600), (1440, 900)] {
@@ -1175,7 +1175,7 @@ fn settings_page_has_language_and_settings_actions_without_keyboard_preview() {
 #[test]
 #[ignore = "Persists the language selection to the test Windows account"]
 fn apply_language_updates_the_running_application() {
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     app.settings.language = 1;
     app.activate(Act::ApplySettings, R::default(), 0., 0.);
     assert!(!app.error, "{}", app.status);
@@ -1186,7 +1186,7 @@ fn apply_language_updates_the_running_application() {
 
 #[test]
 fn premature_usb_notification_does_not_block_or_drop_pending_work() {
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     let (sender, receiver) = std::sync::mpsc::channel();
     app.pending = Some(receiver);
     app.finish();
@@ -1199,7 +1199,7 @@ fn premature_usb_notification_does_not_block_or_drop_pending_work() {
 
 #[test]
 fn out_of_range_device_priority_keeps_popup_indices_bounded() {
-    let mut app = App::new(0);
+    let mut app = App::new(0); app.device_connected = true;
     app.w = 1366.;
     app.h = 700.;
     app.pairs = vec![[255, 4, 7]];
@@ -1247,7 +1247,7 @@ fn lighting_preview_effects_animate_without_changing_the_outgoing_color() {
 fn lighting_preview_repaints_only_boards_and_preserves_profile_and_hits() {
     use crate::{draw::*, model::App};
     use std::time::{Duration, Instant};
-    let mut a = App::new(0);
+    let mut a = App::new(0); a.device_connected = true;
     a.page = 2;
     a.preview_focused = true;
     a.reduced = false;
@@ -1305,7 +1305,7 @@ fn animated_led_legend_fades_with_the_under_key_glow() {
 #[test]
 fn scene_fade_is_short_and_does_not_trigger_for_key_edits_or_hover() {
     use crate::{model::{Act, App}, Scene, SceneFade, SCENE_FADE_MS};
-    let mut a = App::new(0);
+    let mut a = App::new(0); a.device_connected = true;
     let original = Scene::of(&a);
     a.hover = Some(Act::Key(9));
     a.selected = Some(9);
@@ -1354,7 +1354,7 @@ fn appearance_presets_are_local_and_settings_controls_fit() {
         }
     }
     assert_eq!(Appearance::from_dword(u32::MAX), Appearance::default());
-    let mut a = App::new(0);
+    let mut a = App::new(0); a.device_connected = true;
     a.page = 5;
     let profile = a.profile.blocks.clone();
     a.set_appearance(Appearance { light: true, accent: 2 });
@@ -1396,4 +1396,33 @@ fn captured_keyboard_can_slide_and_clip_to_the_destination() {
     let pixels = after.pixels();
     assert_eq!(pixels[29 * 32 + 5] & 0x00ffffff, 0x112233);
     assert_eq!(pixels[5 * 32 + 5] & 0x00ffffff, 0x000000);
+}
+
+#[test]
+fn unplug_locks_hardware_actions_but_preserves_drafts_and_local_appearance() {
+    let mut app = App::new(0);
+    app.device_connected = true;
+    app.original = Some(app.profile.clone());
+    app.presence_seen = Some(true);
+    app.profile.blocks[0][59] ^= 1;
+    let draft = app.profile.blocks.clone();
+    app.observe_presence(false);
+    assert!(!app.online());
+    assert!(app.changed());
+    assert!(!app.lighting_preview_enabled());
+    app.activate(Act::Record, R::default(), 0., 0.);
+    app.activate(Act::Save, R::default(), 0., 0.);
+    app.open_list(R::default(), List::Effect);
+    assert!(app.recording.is_none() && app.pending.is_none() && app.popup.is_none());
+    assert_eq!(app.profile.blocks, draft);
+    app.activate(Act::Page(5), R::default(), 0., 0.);
+    app.activate(Act::AccentPreset(2), R::default(), 0., 0.);
+    assert_eq!(app.appearance.accent, 2);
+    let mut surface = Surface::new(1366, 700);
+    app.render(&mut surface);
+    assert!(app.hits.iter().all(|h| h.act.allowed_offline()));
+    app.observe_presence(true);
+    assert!(!app.online());
+    assert_eq!(app.profile.blocks, draft);
+    assert_eq!(app.status, "Read to reconnect.");
 }
