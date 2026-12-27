@@ -2,6 +2,10 @@
 
 ## 1.0.1 — security-hardening candidate (unreleased)
 
+### Preview
+
+- Animate lighting effects in the active Lighting tab. The simulation changes only local preview pixels, not device settings or USB traffic.
+
 ### Security and reliability
 
 - Rebuild the standard installer payload from the locked source instead of

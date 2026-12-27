@@ -426,8 +426,10 @@ impl App {
         d.text(b, &text, 16. * self.s, WHITE, true, false);
         self.hit(b, Num(n), "Type a number");
     }
-    fn board(&mut self, d: &mut Surface, b: R, mini: bool) {
-        if !mini {
+    fn board(&mut self, d: &mut Surface, b: R, mini: bool, frame: Option<crate::lighting::Frame>, record_hits: bool) {
+        if mini {
+            self.mini_board_bounds = b;
+        } else {
             self.board_bounds = b;
         }
         let unit = b.w / 19.44;
@@ -436,7 +438,7 @@ impl App {
             mix(0xd7dce1, 0xe1e6eb, (0.28 - e) * 2.5)
         });
         let cfg = &self.profile.blocks[0];
-        let effect = cfg[9] as usize;
+        let effect = (cfg[9] as usize).min(EFFECTS.len() - 1);
         let brightness = self.brightness_percent[effect] as f32 / 100.;
         let multicolor = effect != 14 && cfg[38 + effect] == 8;
         let rgb_keyboard = self.rgb_keyboard();
@@ -447,12 +449,14 @@ impl App {
                 k.w * unit,
                 unit,
             );
-            let rgb = if multicolor {
-                crate::lighting::preview_rgb(hue((k.x + k.w * 0.5) / 18.25 + 0.72))
+            let (rgb, level) = if let Some(frame) = frame {
+                frame.sample(k.id, (k.x + k.w * 0.5) / 18.25, (k.y + 0.5) / 6.25, self.held[k.id])
+            } else if multicolor {
+                (crate::lighting::preview_rgb(hue((k.x + k.w * 0.5) / 18.25 + 0.72)), 1.)
             } else {
-                rgb_keyboard[k.id]
+                (rgb_keyboard[k.id], 1.)
             };
-            let light = if rgb == 0 { 0. } else { brightness };
+            let light = if rgb == 0 { 0. } else { brightness * level };
             if light > 0. {
                 key_glow(d, cap, rgb, light);
             }
@@ -495,7 +499,9 @@ impl App {
                     d.round(inside, unit * 0.10, border);
                     inside = inside.inset((unit * 0.045).round().max(1.));
                 }
-                self.hit(cap, Key(i), if multicolor { "" } else { LABELS[i] });
+                if record_hits {
+                    self.hit(cap, Key(i), if multicolor { "" } else { LABELS[i] });
+                }
             }
             // Neutral bevel, measured in pixels so wide caps have the same edges.
             d.shade(inside, unit * 0.10, |x, y| {
@@ -573,7 +579,20 @@ impl App {
             d.round(bar, unit * 0.08, if active { 0xb3e7ff } else { 0x747474 });
         }
     }
+    // Only the two keyboard rectangles need new pixels between animation
+    // frames. The hit map and every other part of the window stay cached.
+    pub fn render_lighting_preview(&mut self, d: &mut Surface) {
+        let frame = self.lighting_frame();
+        if self.mini_board_bounds.w > 0. {
+            self.board(d, self.mini_board_bounds, true, frame, false);
+        }
+        if self.board_bounds.w > 0. {
+            self.board(d, self.board_bounds, false, frame, false);
+        }
+    }
     pub fn render(&mut self, d: &mut Surface) {
+        let frame = self.lighting_frame();
+        self.mini_board_bounds = R::default();
         self.hits.clear();
         self.dirty = false;
         let (w, h) = (d.w as f32, d.h as f32);
@@ -682,7 +701,7 @@ impl App {
                     mw,
                     mw * 7.48 / 19.44,
                 );
-                self.board(d, mini, true);
+                self.board(d, mini, true, frame, true);
                 let y = (mini.bottom() + 138. * s).min(h - 166. * s);
                 d.text(
                     r(x, y - 42. * s, sw, 30. * s),
@@ -793,6 +812,8 @@ impl App {
                         bh,
                     ),
                     false,
+                    frame,
+                    true,
                 );
                 match self.page {
                     1 => self.assignment(d, panel, title),

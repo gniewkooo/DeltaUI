@@ -362,6 +362,11 @@ pub struct App {
     pub lighting_keys: Option<[bool; 96]>,
     pub selection_drag: Option<KeySelection>,
     pub board_bounds: R,
+    pub mini_board_bounds: R,
+    pub preview_start: Instant,
+    pub preview_press: Option<(usize, Instant)>,
+    pub preview_focused: bool,
+    pub preview_minimized: bool,
     pub scheme: usize,
     pub hsv: [f32; 3],
     pub brightness_percent: [u8; EFFECTS.len()],
@@ -425,6 +430,11 @@ impl App {
             lighting_keys: None,
             selection_drag: None,
             board_bounds: R::default(),
+            mini_board_bounds: R::default(),
+            preview_start: Instant::now(),
+            preview_press: None,
+            preview_focused: false,
+            preview_minimized: false,
             scheme: 0,
             hsv: [0.66, 1., 1.],
             brightness_percent: [100; EFFECTS.len()],
@@ -483,6 +493,8 @@ impl App {
         self.pairs.iter().any(|g| g[1] == 0 || g[2] == 0)
     }
     pub fn unpack(&mut self) {
+        self.preview_start = Instant::now();
+        self.preview_press = None;
         let cfg = self.profile.blocks[0];
         if self.online() && !self.settings_hardware_staged {
             self.settings.rate = cfg[8];
@@ -639,6 +651,45 @@ impl App {
     }
     pub fn rgb_keyboard(&self) -> [Color; 96] {
         self.rgb_out().map(crate::lighting::preview_rgb)
+    }
+    // Animate only on the active Lighting page; never send USB reports.
+    pub fn lighting_preview_enabled(&self) -> bool {
+        let cfg = &self.profile.blocks[0];
+        let effect = cfg[9] as usize;
+        self.page == 2
+            && self.preview_focused
+            && !self.preview_minimized
+            && crate::lighting::animated(effect)
+            && !(self.reduced && effect == 11)
+            && self.brightness_percent[effect] > 0
+    }
+    pub fn lighting_preview_running(&self) -> bool {
+        if !self.lighting_preview_enabled() || self.popup.is_some() {
+            return false;
+        }
+        let effect = self.profile.blocks[0][9];
+        !matches!(effect, 4 | 10)
+            || self.preview_press.is_some_and(|(_, at)| at.elapsed().as_secs_f32() < 1.6)
+    }
+    pub fn lighting_frame(&self) -> Option<crate::lighting::Frame> {
+        if !self.lighting_preview_enabled() {
+            return None;
+        }
+        let cfg = &self.profile.blocks[0];
+        let effect = cfg[9] as usize;
+        let speed = (6 - cfg[24 + effect].clamp(1, 5)) as f32 * 0.20;
+        let seconds = (self.preview_start.elapsed().as_secs_f64() * speed as f64 % 4096.) as f32;
+        let press = self.preview_press.and_then(|(id, at)| {
+            let k = KEYS.iter().find(|key| key.id == id)?;
+            let age = at.elapsed().as_secs_f32();
+            (age < 1.6).then_some(crate::lighting::Press {
+                key: id, x: (k.x + k.w * 0.5) / 18.25, y: (k.y + 0.5) / 6.25, age
+            })
+        });
+        Some(crate::lighting::Frame {
+            effect, seconds, multicolor: cfg[38 + effect] == 8,
+            base: self.color(9), press
+        })
     }
     pub fn sync_color(&mut self) {
         self.hsv = to_hsv(self.color(self.selected.unwrap_or(9)), self.hsv[0])

@@ -1217,3 +1217,71 @@ fn invalid_or_excessive_surface_dimensions_are_rejected_before_gdi() {
     assert!(Surface::try_new(i32::MAX, 2).is_none());
     assert!(Surface::try_new(16384, 16384).is_none());
 }
+
+
+#[test]
+fn lighting_preview_effects_animate_without_changing_the_outgoing_color() {
+    use crate::lighting::{animated, Frame, Press};
+    for effect in [0, 1, 2, 3, 6, 7, 8, 9, 11, 12, 13] {
+        assert!(animated(effect));
+        let frame = Frame { effect, seconds: 0.1, multicolor: false, base: 0xff0000, press: None };
+        let later = Frame { seconds: 0.47, ..frame };
+        let samples = |f: Frame| (0..20).map(|key| {
+            f.sample(key, key as f32 / 20., 0.4, false)
+        }).collect::<Vec<_>>();
+        let first = samples(frame);
+        let second = samples(later);
+        assert!(first.iter().all(|&(rgb, level)| rgb == crate::lighting::preview_rgb(0xff0000)
+            && (0. ..=1.).contains(&level)));
+        assert_ne!(first, second, "effect {effect} must change over time");
+    }
+    assert!(!animated(5) && !animated(14) && !animated(255));
+    let frame = Frame { effect: 10, seconds: 0., multicolor: false, base: 0xffffff,
+        press: Some(Press { key: 9, x: 0.3, y: 0.4, age: 0.1 }) };
+    assert!(frame.sample(9, 0.3, 0.4, false).1 > frame.sample(10, 0.4, 0.4, false).1);
+    let expired = Frame { press: None, ..frame };
+    assert!(expired.sample(9, 0.3, 0.4, true).1 > expired.sample(9, 0.3, 0.4, false).1);
+}
+
+#[test]
+fn lighting_preview_repaints_only_boards_and_preserves_profile_and_hits() {
+    use crate::{draw::*, model::App};
+    use std::time::{Duration, Instant};
+    let mut a = App::new(0);
+    a.page = 2;
+    a.preview_focused = true;
+    a.reduced = false;
+    a.profile.blocks[0][9] = 0;
+    a.profile.blocks[0][24] = 1;
+    a.profile.blocks[0][38] = 8;
+    a.brightness_percent[0] = 100;
+    a.preview_start = Instant::now() - Duration::from_secs_f32(0.1);
+    let original = a.profile.blocks.clone();
+    let raw = a.rgb_out();
+    let mut out = Surface::new(1366, 700);
+    a.render(&mut out);
+    let hits = a.hits.len();
+    let before = out.pixels().to_vec();
+    a.preview_start = Instant::now() - Duration::from_secs_f32(0.55);
+    a.render_lighting_preview(&mut out);
+    let after = out.pixels();
+    assert_ne!(before, after);
+    assert_eq!(hits, a.hits.len());
+    assert_eq!(original, a.profile.blocks);
+    assert_eq!(raw, a.rgb_out());
+    assert_eq!(&before[..1366 * 50], &after[..1366 * 50]); // header unchanged
+    assert!(a.lighting_preview_running());
+    a.preview_minimized = true;
+    assert!(!a.lighting_preview_running());
+    a.preview_minimized = false;
+    a.preview_focused = false;
+    assert!(!a.lighting_preview_running());
+    a.preview_focused = true;
+    a.page = 1;
+    assert!(!a.lighting_preview_running());
+    a.page = 2;
+    a.profile.blocks[0][9] = 14;
+    assert!(!a.lighting_preview_running());
+    a.profile.blocks[0][9] = 5;
+    assert!(!a.lighting_preview_running());
+}

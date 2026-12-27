@@ -88,6 +88,8 @@ impl App {
             List::Profile => self.read(i as u8 + 1),
             List::Effect => {
                 self.edit(format!("effect {i} {}", self.scheme));
+                self.preview_start = Instant::now();
+                self.preview_press = None;
                 self.sync_color()
             }
             List::Palette => {
@@ -291,6 +293,8 @@ impl App {
                     self.page_before_settings = self.page;
                 }
                 self.page = i;
+                self.preview_start = Instant::now();
+                self.preview_press = None;
                 self.selected = None;
                 self.lighting_keys = None;
                 self.selection_drag = None;
@@ -638,6 +642,7 @@ impl App {
         self.drag = None;
         self.end_selection();
         self.held.fill(false);
+        self.preview_press = None;
         self.hover = None;
         self.tip = None;
         if let Some((start, _)) = self.recording.take() {
@@ -768,7 +773,12 @@ impl App {
         if let Some(i) = key {
             if self.held[i] != down {
                 self.held[i] = down;
-                self.dirty = true
+                if down && self.lighting_preview_enabled()
+                    && matches!(self.profile.blocks[0][9], 4 | 9 | 10)
+                {
+                    self.preview_press = Some((i, Instant::now()));
+                }
+                self.dirty = true;
             }
         }
         false

@@ -23,6 +23,8 @@ struct Window {
     app: App,
     base: Surface,
     overlay: Surface,
+    preview_timer: bool,
+    preview_dirty: bool,
 }
 impl Window {
     fn new(h: H) -> Self {
@@ -30,6 +32,42 @@ impl Window {
             app: App::new(h),
             base: Surface::new(1, 1),
             overlay: Surface::new(1, 1),
+            preview_timer: false,
+            preview_dirty: false,
+        }
+    }
+    // The timer is independent of the popup animation loop. At most ~15
+    // lighting frames per second, and only while the active page needs them.
+    fn sync_preview_timer(&mut self) {
+        let run = self.app.lighting_preview_running();
+        if run && !self.preview_timer {
+            self.preview_timer = unsafe { SetTimer(self.app.window, 2, 67, 0) } != 0;
+        } else if !run && self.preview_timer {
+            unsafe { KillTimer(self.app.window, 2); }
+            self.preview_timer = false;
+        }
+    }
+    fn request_preview_frame(&mut self) {
+        let a = &mut self.app;
+        if !a.lighting_preview_enabled() || a.popup.is_some() {
+            return;
+        }
+        if a.dirty || a.tip.is_some() || a.selection_drag.is_some()
+            || matches!(a.focus, Some(Act::Key(_))) || a.board_bounds.w <= 0.
+        {
+            // In these cases repaint the UI so overlays remain above the board.
+            a.dirty = true;
+            refresh(a);
+            return;
+        }
+        self.preview_dirty = true;
+        unsafe {
+            let rect = a.board_bounds.px();
+            InvalidateRect(a.window, &rect, 0);
+            if a.mini_board_bounds.w > 0. {
+                let rect = a.mini_board_bounds.px();
+                InvalidateRect(a.window, &rect, 0);
+            }
         }
     }
     fn paint(&mut self, dc: H, area: Rect, w: i32, h: i32) {
@@ -53,8 +91,11 @@ impl Window {
             a.tip = None;
         }
         if a.dirty {
-            a.render(&mut self.base)
+            a.render(&mut self.base);
+        } else if self.preview_dirty {
+            a.render_lighting_preview(&mut self.base);
         }
+        self.preview_dirty = false;
         let mut source = self.base.dc;
         if let Some(p) = a.popup.as_mut() {
             let t = p.amount();
@@ -201,16 +242,24 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 GetClientRect(h, &mut b);
                 window.paint(dc, paint.area, b.right, b.bottom);
                 EndPaint(h, &paint);
+                window.sync_preview_timer();
                 return 0;
             }
             5 => {
+                a.preview_minimized = w == 1;
                 a.end_selection();
                 a.popup = None;
                 a.dirty = true
             }
             0x8001 => a.finish(),
-            7 => a.dirty = true,
-            8 => a.lost_focus(),
+            7 => {
+                a.preview_focused = true;
+                a.dirty = true;
+            }
+            8 => {
+                a.preview_focused = false;
+                a.lost_focus();
+            }
             16 => {
                 if a.pending.is_some() {
                     a.note("Wait for USB communication to finish.", false);
@@ -274,6 +323,13 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                     a.dirty = true;
                 }
             }
+            0x113 if w == 2 => {
+                if window.preview_timer {
+                    window.request_preview_frame();
+                    window.sync_preview_timer();
+                }
+                return 0;
+            }
             0x113 if w == 1 => {
                 KillTimer(h, 1);
                 if a.popup.is_none() && a.drag.is_none() && a.selection_drag.is_none() {
@@ -297,6 +353,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 }
                 let handled = a.keyboard(w, l, msg == 0x100 || msg == 0x104);
                 refresh(a);
+                window.sync_preview_timer();
                 if !handled && msg >= 0x104 {
                     drop(state);
                     return DefWindowProcW(h, msg, w, l);
@@ -310,6 +367,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             }
         }
         refresh(a);
+        window.sync_preview_timer();
         0
     })
 }
