@@ -13,6 +13,10 @@ pub struct Device {
 }
 
 impl Device {
+    pub fn matches_ids(&self, vendor_id: u16, product_id: u16) -> bool {
+        self.vendor_id == vendor_id && self.product_id == product_id
+    }
+
     pub fn matches_path(&self, path: &str) -> bool {
         path.to_ascii_lowercase().contains(&format!(
             "vid_{:04x}&pid_{:04x}",
@@ -55,6 +59,9 @@ mod tests {
 
     #[test]
     fn delta_requires_usb_identity_and_product_variant() {
+        assert!(DELTA.matches_ids(0x342d, 0xe40f));
+        assert!(!DELTA.matches_ids(0x342d, 0xe410));
+        assert!(!DELTA.matches_ids(0x0000, 0xe40f));
         assert!(DELTA.matches_path(r"\\?\hid#VID_342D&PID_E40F&mi_01"));
         assert!(!DELTA.matches_path(r"\\?\hid#vid_342d&pid_e410"));
         assert!(DELTA.matches_product("DPKB_DELTA_87_TEST_ANSI\0\0"));

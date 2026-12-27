@@ -9,9 +9,19 @@ use std::{
 };
 
 type Handle = *mut c_void;
+
+// HIDD_ATTRIBUTES: ULONG Size, USHORT VendorID, ProductID, VersionNumber.
+#[repr(C)]
+struct HidAttributes {
+    size: u32,
+    vendor_id: u16,
+    product_id: u16,
+    version_number: u16,
+}
 #[link(name = "hid")]
 extern "system" {
     fn HidD_GetHidGuid(guid: *mut [u32; 4]);
+    fn HidD_GetAttributes(h: Handle, attributes: *mut HidAttributes) -> u8;
     fn HidD_GetProductString(h: Handle, buffer: *mut u16, n: u32) -> u8;
     fn HidD_GetPreparsedData(h: Handle, data: *mut Handle) -> u8;
     fn HidD_FreePreparsedData(data: Handle) -> u8;
@@ -65,6 +75,20 @@ impl Keyboard {
                 continue;
             };
             let h = file.as_raw_handle();
+            let mut attributes = HidAttributes {
+                size: std::mem::size_of::<HidAttributes>() as u32,
+                vendor_id: 0,
+                product_id: 0,
+                version_number: 0,
+            };
+            // SAFETY: the live file handle and correctly sized C-layout buffer
+            // remain valid during this synchronous call. The path is only a
+            // prefilter; the opened device's attributes must also match.
+            if unsafe { HidD_GetAttributes(h, &mut attributes) } == 0
+                || !DEVICE.matches_ids(attributes.vendor_id, attributes.product_id)
+            {
+                continue;
+            }
             let mut product = [0u16; 126];
             if unsafe { HidD_GetProductString(h, product.as_mut_ptr(), 252) } == 0 {
                 continue;
