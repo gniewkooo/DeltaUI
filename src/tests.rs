@@ -1182,3 +1182,17 @@ fn apply_language_updates_the_running_application() {
     assert_eq!(crate::i18n::tr("Lighting"), "Oświetlenie");
     assert_eq!(app.settings.language, 1);
 }
+
+
+#[test]
+fn premature_usb_notification_does_not_block_or_drop_pending_work() {
+    let mut app = App::new(0);
+    let (sender, receiver) = std::sync::mpsc::channel();
+    app.pending = Some(receiver);
+    app.finish();
+    assert!(app.pending.is_some());
+    sender.send(Ok((Update::None, "Completed".into()))).unwrap();
+    app.finish();
+    assert!(app.pending.is_none());
+    assert_eq!(app.status, "Completed");
+}

@@ -9,7 +9,7 @@ use crate::{
 use std::{
     fs,
     path::{Path, PathBuf},
-    sync::mpsc::{channel, Receiver},
+    sync::mpsc::{channel, Receiver, TryRecvError},
     time::Instant,
 };
 pub const PAGES: [&str; 6] = [
@@ -549,10 +549,17 @@ impl App {
         let Some(rx) = self.pending.take() else {
             return;
         };
-        match rx
-            .recv()
-            .unwrap_or_else(|_| Err("USB worker stopped".into()))
-        {
+        // The window message is only a notification, not proof that the
+        // worker has completed. Never block the UI while processing it.
+        let result = match rx.try_recv() {
+            Ok(result) => result,
+            Err(TryRecvError::Empty) => {
+                self.pending = Some(rx);
+                return;
+            }
+            Err(TryRecvError::Disconnected) => Err("USB worker stopped".into()),
+        };
+        match result {
             Ok((data, message)) => {
                 match data {
                     Update::Full(p) => {
