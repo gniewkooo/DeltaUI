@@ -1,0 +1,23 @@
+# Changelog
+
+## 1.0.1 — security-hardening candidate (unreleased)
+
+### Security and reliability
+
+- Rebuild the standard installer payload from the locked source instead of
+  packaging an existing EXE. Remove automatic use of a portable toolchain from TEMP.
+- Validate the VID/PID on the opened HID handle before sending feature reports.
+- Avoid blocking the UI on a premature USB completion notification.
+- Bound popup selection indices, including unexpected device-supplied values.
+- Reject silent installation that would bypass the interactive license agreement;
+  fail closed if the license scrolling control cannot be monitored.
+- Check GDI drawing surface dimensions and allocation failures before accessing
+  the pixel buffer; retain the old surface when resizing fails.
+- Pin CI actions and the tested Rust/NSIS versions; minimize credential exposure.
+- Exercise unattended-install rejection in CI, inspect PE dependencies, and record
+  SHA-256 values for test binaries.
+
+The existing UI, RGB, profiles, macro functions, key priority, export/import and
+supported device definition remain in place. No firmware update is introduced.
+This candidate has not been published or merged. Real-device and interactive
+installer regression tests remain release prerequisites.

@@ -9,8 +9,9 @@ wymagają osobnej definicji urządzenia i wariantu kompilacji.
 ## Uruchomienie
 
 Po kompilacji uruchom `bin\DeltaUI.exe`. Repozytorium zawiera kod źródłowy;
-pliki EXE i katalog `bin` nie są częścią źródeł. Do działania wystarczy zbudowany
-plik EXE. Program tworzy własne okno Win32, rysuje interfejs w Rust i komunikuje
+pliki EXE i katalog `bin` nie są częścią źródeł. Do działania potrzebny jest zbudowany plik EXE oraz wymagane biblioteki systemowe.
+Kompilacja MSVC importuje `VCRUNTIME140.dll`; na czystym Windows może być potrzebny
+oficjalny Microsoft Visual C++ Redistributable x64. Program tworzy własne okno Win32, rysuje interfejs w Rust i komunikuje
 się z klawiaturą przez systemowy interfejs HID. Nie wymaga przeglądarki, WebView,
 internetu ani .NET.
 
@@ -61,8 +62,9 @@ Skrypt uruchamia testy, buduje wydanie i kopiuje je do `bin/DeltaUI.exe`.
 Pierwszy build potrzebuje internetu do pobrania zależności kompilacji (`winres`
 i zależności przechodnich). Wersje są ustalone w `Cargo.lock`. Po pobraniu
 zależności można używać `.\build.cmd --offline`. Sam program działa offline.
-Skrypt ma też zapasową obsługę lokalnego przenośnego toolchainu; nie jest on
-dołączony do repozytorium ani wymagany na innym komputerze.
+Skrypt używa Cargo z PATH; nie uruchamia automatycznie toolchainu z katalogu TEMP.
+Instalator zawsze przebudowuje standardowy EXE ze źródeł. Szczegóły w
+[bezpiecznej kompilacji i weryfikacji](docs/BUILD_SECURITY.md).
 
 Bez skryptu:
 
