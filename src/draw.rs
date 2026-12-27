@@ -103,16 +103,41 @@ impl Drop for Surface {
 }
 impl Surface {
     pub fn new(w: i32, h: i32) -> Self {
+        Self::try_new(w, h).expect("Cannot create a drawing surface")
+    }
+
+    pub fn try_new(w: i32, h: i32) -> Option<Self> {
+        // Two 32-bit back buffers are kept. Bound unusually large window
+        // dimensions before allocating or performing signed pixel indexing.
+        if w <= 0 || h <= 0 || w.checked_mul(h)? > 64 * 1024 * 1024 {
+            return None;
+        }
+        // SAFETY: the bitmap info describes a top-down 32-bit DIB; GDI owns
+        // its pixel allocation until the bitmap is deleted in Drop.
         unsafe {
             let dc = CreateCompatibleDC(0);
+            if dc == 0 {
+                return None;
+            }
             let mut info = [0u32; 11];
             info[..4].copy_from_slice(&[40, w as u32, (-h) as u32, 0x00200001]);
             let mut bits = std::ptr::null_mut();
             let bmp = CreateDIBSection(dc, info.as_ptr(), 0, &mut bits, 0, 0);
-            assert!(!bits.is_null() && dc != 0 && bmp != 0);
+            if bits.is_null() || bmp == 0 {
+                if bmp != 0 {
+                    DeleteObject(bmp);
+                }
+                DeleteDC(dc);
+                return None;
+            }
             let old = SelectObject(dc, bmp);
+            if old == 0 || old == -1 {
+                DeleteObject(bmp);
+                DeleteDC(dc);
+                return None;
+            }
             SetBkMode(dc, 1);
-            Self {
+            Some(Self {
                 dc,
                 w,
                 h,
@@ -121,7 +146,7 @@ impl Surface {
                 bits,
                 fonts: HashMap::new(),
                 pending: false,
-            }
+            })
         }
     }
     fn flush(&mut self) {
@@ -151,6 +176,8 @@ impl Surface {
     }
     pub fn pixels(&mut self) -> &mut [u32] {
         self.flush();
+        // SAFETY: try_new checked the positive dimensions and bounded their
+        // product; the selected DIB is live and GDI work was flushed above.
         unsafe { std::slice::from_raw_parts_mut(self.bits, (self.w * self.h) as usize) }
     }
     pub fn fill(&mut self, b: R, c: Color) {

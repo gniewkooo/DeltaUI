@@ -1209,3 +1209,11 @@ fn out_of_range_device_priority_keeps_popup_indices_bounded() {
     assert!(popup.top + popup.rows <= popup.items.len());
     assert_eq!(app.pairs[0][0], 255);
 }
+
+#[test]
+fn invalid_or_excessive_surface_dimensions_are_rejected_before_gdi() {
+    assert!(Surface::try_new(0, 1).is_none());
+    assert!(Surface::try_new(1, -1).is_none());
+    assert!(Surface::try_new(i32::MAX, 2).is_none());
+    assert!(Surface::try_new(16384, 16384).is_none());
+}

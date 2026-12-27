@@ -38,8 +38,16 @@ impl Window {
         }
         let a = &mut self.app;
         if (self.base.w, self.base.h) != (w, h) {
-            self.base = Surface::new(w, h);
-            self.overlay = Surface::new(w, h);
+            // Keep the old surfaces if an extreme resize or GDI allocation
+            // failure prevents creating either new back buffer.
+            let Some(base) = Surface::try_new(w, h) else {
+                return;
+            };
+            let Some(overlay) = Surface::try_new(w, h) else {
+                return;
+            };
+            self.base = base;
+            self.overlay = overlay;
             a.dirty = true;
             a.popup = None;
             a.tip = None;
