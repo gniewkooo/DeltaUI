@@ -32,7 +32,12 @@ impl App {
             }
         }
         let values = options(list);
-        let i = self.index(list);
+        if values.is_empty() {
+            return;
+        }
+        // Device-provided values can be outside the supported menu range.
+        // Keep rendering and navigation bounded without changing the profile.
+        let i = self.index(list).min(values.len() - 1);
         let s = self.s;
         let width = b.w.max(180. * s);
         let row = (40. * s).round();

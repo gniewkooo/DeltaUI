@@ -1196,3 +1196,16 @@ fn premature_usb_notification_does_not_block_or_drop_pending_work() {
     assert!(app.pending.is_none());
     assert_eq!(app.status, "Completed");
 }
+
+#[test]
+fn out_of_range_device_priority_keeps_popup_indices_bounded() {
+    let mut app = App::new(0);
+    app.w = 1366.;
+    app.h = 700.;
+    app.pairs = vec![[255, 4, 7]];
+    app.open_list(r(100., 100., 120., 40.), List::Priority(0));
+    let popup = app.popup.as_ref().unwrap();
+    assert!(popup.hover < popup.items.len());
+    assert!(popup.top + popup.rows <= popup.items.len());
+    assert_eq!(app.pairs[0][0], 255);
+}
