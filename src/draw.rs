@@ -174,14 +174,37 @@ impl Surface {
         }
         self.pending = true;
     }
-    // Blend a cached surface with constant alpha. Clamp to both bitmaps;
-    // no per-pixel alpha or raw-pointer access is involved.
-    pub fn blend(&mut self, src: &Surface, area: R, alpha: u8) -> bool {
+    // Capture only the bounded bitmap region to be animated.
+    pub fn capture(src: &Surface, area: R) -> Option<(Self, R)> {
         let q = area.px();
         let left = q.left.max(0);
         let top = q.top.max(0);
-        let right = q.right.min(self.w).min(src.w);
-        let bottom = q.bottom.min(self.h).min(src.h);
+        let right = q.right.min(src.w);
+        let bottom = q.bottom.min(src.h);
+        let w = right.checked_sub(left)?;
+        let h = bottom.checked_sub(top)?;
+        let mut out = Self::try_new(w, h)?;
+        // SAFETY: source and destination are live distinct surfaces; both
+        // rectangles fit the bitmap dimensions checked above.
+        if unsafe { BitBlt(out.dc, 0, 0, w, h, src.dc, left, top, 0xcc0020) } == 0 {
+            return None;
+        }
+        out.pending = true;
+        Some((out, r(left as f32, top as f32, w as f32, h as f32)))
+    }
+
+    pub fn blend(&mut self, src: &Surface, area: R, alpha: u8) -> bool {
+        self.blend_at(src, 0, 0, area, alpha)
+    }
+
+    // Blend a cached surface, clipped to damage and both bitmaps. Offset lets
+    // a small captured keyboard slide without allocating a window-sized layer.
+    pub fn blend_at(&mut self, src: &Surface, x: i32, y: i32, area: R, alpha: u8) -> bool {
+        let q = area.px();
+        let left = q.left.max(0).max(x);
+        let top = q.top.max(0).max(y);
+        let right = q.right.min(self.w).min(x.saturating_add(src.w));
+        let bottom = q.bottom.min(self.h).min(y.saturating_add(src.h));
         if alpha == 0 || right <= left || bottom <= top {
             return true;
         }
@@ -190,7 +213,7 @@ impl Surface {
         // SAFETY: both DCs belong to live distinct Surfaces; the rectangles
         // are clipped to their actual dimensions. AC_SRC_OVER, no pixel alpha.
         let ok = unsafe {
-            GdiAlphaBlend(self.dc, left, top, w, h, src.dc, left, top, w, h,
+            GdiAlphaBlend(self.dc, left, top, w, h, src.dc, left - x, top - y, w, h,
                 BlendFunction { op: 0, flags: 0, constant_alpha: alpha, alpha_format: 0 })
         } != 0;
         self.pending |= ok;

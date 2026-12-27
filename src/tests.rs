@@ -1371,3 +1371,29 @@ fn appearance_presets_are_local_and_settings_controls_fit() {
         assert_eq!(pixel, a.palette().header);
     }
 }
+
+
+#[test]
+fn keyboard_exit_moves_down_and_fades_over_half_a_second() {
+    use crate::{KeyboardExit, KEYBOARD_EXIT_MS};
+    assert_eq!(KeyboardExit::amount_at(0.), (0., 255));
+    let (travel, alpha) = KeyboardExit::amount_at(KEYBOARD_EXIT_MS / 2.);
+    assert!(travel > 0. && travel < 1.);
+    assert!(alpha > 0 && alpha < 255);
+    assert_eq!(KeyboardExit::amount_at(KEYBOARD_EXIT_MS), (1., 0));
+}
+
+#[test]
+fn captured_keyboard_can_slide_and_clip_to_the_destination() {
+    use crate::draw::*;
+    let mut before = Surface::new(32, 32);
+    before.fill(r(0., 0., 32., 32.), 0x112233);
+    let (part, bounds) = Surface::capture(&before, r(4., 4., 8., 8.)).unwrap();
+    assert_eq!(bounds, r(4., 4., 8., 8.));
+    let mut after = Surface::new(32, 32);
+    after.fill(r(0., 0., 32., 32.), 0x000000);
+    assert!(after.blend_at(&part, 4, 28, r(0., 0., 32., 32.), 255));
+    let pixels = after.pixels();
+    assert_eq!(pixels[29 * 32 + 5] & 0x00ffffff, 0x112233);
+    assert_eq!(pixels[5 * 32 + 5] & 0x00ffffff, 0x000000);
+}

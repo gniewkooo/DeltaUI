@@ -580,6 +580,7 @@ impl App {
     pub fn render(&mut self, d: &mut Surface) {
         let frame = self.lighting_frame();
         self.mini_board_bounds = R::default();
+        self.board_bounds = R::default();
         self.hits.clear();
         self.dirty = false;
         let (w, h) = (d.w as f32, d.h as f32);

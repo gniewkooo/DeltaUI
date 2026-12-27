@@ -4,6 +4,7 @@
 
 ### Preview
 
+- Slide the main keyboard downward and fade it out over half a second on navigation to Macro or Settings.
 - Add local light/dark appearance and six pastel accent presets; redesign dropdowns with matching colors and selection markers.
 - Add a short, motion-preference-aware crossfade for major views and option changes, without animating routine clicks or dragging.
 - Animate lighting effects in the active Lighting tab. The simulation changes only local preview pixels, not device settings or USB traffic.

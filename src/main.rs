@@ -41,6 +41,7 @@ impl Scene {
     }
 }
 const SCENE_FADE_MS: f32 = 170.;
+const KEYBOARD_EXIT_MS: f32 = 500.;
 struct SceneFade {
     previous: Surface,
     start: Instant,
@@ -56,6 +57,23 @@ impl SceneFade {
     }
 }
 
+struct KeyboardExit {
+    previous: Surface,
+    bounds: R,
+    start: Instant,
+}
+impl KeyboardExit {
+    fn amount_at(ms: f32) -> (f32, u8) {
+        let t = (ms / KEYBOARD_EXIT_MS).clamp(0., 1.);
+        let travel = t * t * (3. - 2. * t);
+        let fade = (1. - t * t).clamp(0., 1.);
+        (travel, (255. * fade).round() as u8)
+    }
+    fn amount(&self) -> (f32, u8) {
+        Self::amount_at(self.start.elapsed().as_secs_f32() * 1000.)
+    }
+}
+
 struct Window {
     app: App,
     base: Surface,
@@ -64,6 +82,7 @@ struct Window {
     preview_dirty: bool,
     scene: Option<Scene>,
     scene_fade: Option<SceneFade>,
+    keyboard_exit: Option<KeyboardExit>,
     fade_timer: bool,
 }
 impl Window {
@@ -76,6 +95,7 @@ impl Window {
             preview_dirty: false,
             scene: None,
             scene_fade: None,
+            keyboard_exit: None,
             fade_timer: false,
         }
     }
@@ -115,12 +135,13 @@ impl Window {
     }
     fn stop_scene_fade(&mut self) {
         self.scene_fade = None;
+        self.keyboard_exit = None;
         if self.fade_timer {
             unsafe { KillTimer(self.app.window, 3); }
             self.fade_timer = false;
         }
     }
-    fn begin_scene_fade(&mut self) {
+    fn begin_scene_fade(&mut self, next: Scene) {
         let (w, h) = (self.base.w, self.base.h);
         // Keep the extra snapshot temporary and bounded. On a low-memory
         // machine or with reduced motion, navigation still works instantly.
@@ -141,12 +162,42 @@ impl Window {
         if let Some(old) = &self.scene_fade {
             previous.blend(&old.previous, whole, old.alpha());
         }
+        // Hide the large board with its own half-second downward exit while
+        // the surrounding UI changes normally. The sidebar preview stays put.
+        self.keyboard_exit = None;
+        if let Some(old) = self.scene {
+            if matches!(old.page, 0 | 1 | 2 | 4) && matches!(next.page, 3 | 5)
+                && self.app.board_bounds.w > 0.
+            {
+                if let Some((snapshot, bounds)) = Surface::capture(&self.base, self.app.board_bounds) {
+                    let old_bg = crate::theme::Appearance::from_dword(old.appearance).palette().bg;
+                    previous.fill(bounds, old_bg);
+                    self.keyboard_exit = Some(KeyboardExit {
+                        previous: snapshot, bounds, start: Instant::now(),
+                    });
+                }
+            }
+        }
         if !self.fade_timer {
             self.fade_timer = unsafe { SetTimer(self.app.window, 3, 16, 0) } != 0;
         }
         self.scene_fade = self.fade_timer.then_some(SceneFade {
             previous, start: Instant::now(),
         });
+        if !self.fade_timer {
+            self.keyboard_exit = None;
+        }
+    }
+    fn finish_transitions(&mut self) {
+        if self.scene_fade.as_ref().is_some_and(|fade| fade.alpha() == 0) {
+            self.scene_fade = None;
+        }
+        if self.keyboard_exit.as_ref().is_some_and(|exit| exit.amount().1 == 0) {
+            self.keyboard_exit = None;
+        }
+        if self.scene_fade.is_none() && self.keyboard_exit.is_none() && self.fade_timer {
+            self.stop_scene_fade();
+        }
     }
     fn paint(&mut self, dc: H, area: Rect, w: i32, h: i32) {
         if w <= 0 || h <= 0 {
@@ -172,14 +223,12 @@ impl Window {
         let next = Scene::of(&self.app);
         if self.scene != Some(next) {
             if self.scene.is_some() {
-                self.begin_scene_fade();
+                self.begin_scene_fade(next);
             }
             self.scene = Some(next);
             self.app.dirty = true;
         }
-        if self.scene_fade.as_ref().is_some_and(|fade| fade.alpha() == 0) {
-            self.stop_scene_fade();
-        }
+        self.finish_transitions();
         let a = &mut self.app;
         if a.dirty {
             a.render(&mut self.base);
@@ -193,6 +242,15 @@ impl Window {
         if let Some(fade) = &self.scene_fade {
             self.overlay.copy(&self.base, damage);
             self.overlay.blend(&fade.previous, damage, fade.alpha());
+            source = self.overlay.dc;
+        }
+        if let Some(exit) = &self.keyboard_exit {
+            if source == self.base.dc {
+                self.overlay.copy(&self.base, damage);
+            }
+            let (travel, alpha) = exit.amount();
+            let y = exit.bounds.y + exit.bounds.h * 0.62 * travel;
+            self.overlay.blend_at(&exit.previous, exit.bounds.x.round() as i32, y.round() as i32, damage, alpha);
             source = self.overlay.dc;
         }
         let theme = a.palette();
@@ -345,6 +403,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             5 => {
                 if w == 1 {
                     window.scene_fade = None;
+                    window.keyboard_exit = None;
                     if window.fade_timer {
                         KillTimer(h, 3);
                         window.fade_timer = false;
@@ -430,9 +489,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             0x113 if w == 3 => {
                 if window.fade_timer {
                     // Invalidate one final frame even if the fade has expired.
-                    if window.scene_fade.as_ref().is_none_or(|fade| fade.alpha() == 0) {
-                        window.stop_scene_fade();
-                    }
+                    window.finish_transitions();
                     InvalidateRect(h, null(), 0);
                 }
                 return 0;
