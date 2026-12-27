@@ -48,6 +48,24 @@ jobs:
           $env:DELTA_VSDEV = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
           cmd.exe /d /c 'call "%DELTA_VSDEV%" -arch=x64 -host_arch=x64 && call build-installer.cmd'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Verify unattended install cannot bypass license consent
+        if: matrix.features == ''
+        shell: pwsh
+        run: |
+          $destination = Join-Path $env:LOCALAPPDATA 'Programs/DeltaUI'
+          if (Test-Path $destination) { throw 'Expected a clean CI user profile.' }
+          $setup = Start-Process -FilePath (Resolve-Path 'bin/DeltaUI-Setup.exe') -ArgumentList '/S' -Wait -PassThru
+          if ($setup.ExitCode -eq 0 -or (Test-Path $destination)) { throw 'Silent setup was not blocked.' }
+      - name: Inspect PE imports (not a runtime DLL-loading test)
+        if: matrix.features == ''
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) 'Microsoft Visual Studio\Installer\vswhere.exe'
+          $installation = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $installation) { throw 'Visual Studio x64 C++ Build Tools were not found.' }
+          $env:DELTA_VSDEV = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
+          cmd.exe /d /c 'call "%DELTA_VSDEV%" -arch=x64 -host_arch=x64 && dumpbin /DEPENDENTS bin\DeltaUI.exe && dumpbin /DEPENDENTS bin\nsis-plugins\LicenseScroll.dll && dumpbin /DEPENDENTS bin\DeltaUI-Setup.exe'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Record SHA-256 for the standard build
         if: matrix.features == ''
         shell: pwsh
