@@ -37,9 +37,12 @@ static VOID CALLBACK check_scroll(HWND license, UINT message, UINT_PTR timer, DW
 void __cdecl Watch(HWND wizard) {
     HWND license = NULL;
     agree_button = GetDlgItem(wizard, IDOK);
+    if (!agree_button) return;
+    /* Do not leave an enabled agreement button if the expected control
+       cannot be found or timer initialization fails. */
+    EnableWindow(agree_button, FALSE);
     EnumChildWindows(wizard, find_license, (LPARAM)&license);
-    if (license && agree_button) {
-        EnableWindow(agree_button, FALSE);
+    if (license) {
         SetTimer(license, 1, 100, check_scroll);
     }
 }

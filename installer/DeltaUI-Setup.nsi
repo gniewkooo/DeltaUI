@@ -271,6 +271,10 @@ LangString WriteRegistrationError ${LANG_SPANISH} "No se pudo completar el regis
 
 
 Function .onInit
+  ; Installing silently would skip the interactive license agreement.
+  IfSilent 0 +3
+    SetErrorLevel 1
+    Quit
   !insertmacro MUI_LANGDLL_DISPLAY
   ${IfNot} ${RunningX64}
     MessageBox MB_OK|MB_ICONSTOP "$(Requires64BitWindows)" /SD IDOK
