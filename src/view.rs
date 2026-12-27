@@ -472,7 +472,13 @@ impl App {
             });
             let mut inside = cap.inset((unit * 0.037).round().max(1.));
             let base = if white { 0xe1e6eb } else { 0xcacaca };
-            let ink = if light > 0. { rgb } else { 0x48484a };
+            let ink = if frame.is_some() {
+                crate::lighting::legend_light(rgb, light)
+            } else if light > 0. {
+                rgb
+            } else {
+                0x48484a
+            };
             if !mini {
                 let paired = self.page == 4
                     && CODES[i] != 0

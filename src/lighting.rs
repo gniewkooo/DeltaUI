@@ -139,3 +139,10 @@ impl Frame {
         (preview_rgb(raw), level.clamp(0., 1.))
     }
 }
+
+
+// The legend is the visible part of the LED, not a separate always-on color.
+// At zero light use the neutral unlit label; at full light retain calibrated RGB.
+pub fn legend_light(rgb: Color, brightness: f32) -> Color {
+    crate::draw::mix(0x48484a, rgb, brightness)
+}

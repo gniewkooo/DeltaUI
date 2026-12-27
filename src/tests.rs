@@ -1285,3 +1285,18 @@ fn lighting_preview_repaints_only_boards_and_preserves_profile_and_hits() {
     a.profile.blocks[0][9] = 5;
     assert!(!a.lighting_preview_running());
 }
+
+
+#[test]
+fn animated_led_legend_fades_with_the_under_key_glow() {
+    use crate::lighting::{legend_light, preview_rgb};
+    let rgb = preview_rgb(0xff0000);
+    let off = legend_light(rgb, 0.);
+    let dim = legend_light(rgb, 0.35);
+    let full = legend_light(rgb, 1.);
+    assert_eq!(off, 0x48484a);
+    assert_eq!(full, rgb);
+    assert_ne!(dim, off);
+    assert_ne!(dim, full);
+    assert!((off >> 16) < (dim >> 16) && (dim >> 16) < (full >> 16));
+}
