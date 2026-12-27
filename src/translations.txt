@@ -191,7 +191,6 @@ Sage|Szałwiowy|Salbei|Sauge|Шалфейный|Salvia
 Lavender|Lawendowy|Lavendel|Lavande|Лавандовый|Lavanda
 Peach|Brzoskwiniowy|Pfirsich|Pêche|Персиковый|Melocotón
 Teal|Turkusowy|Türkis|Turquoise|Бирюзовый|Turquesa
-
 Keyboard disconnected|Klawiatura odłączona|Tastatur getrennt|Clavier déconnecté|Клавиатура отключена|Teclado desconectado
 Keyboard not ready|Klawiatura niegotowa|Tastatur nicht bereit|Clavier non prêt|Клавиатура не готова|Teclado no preparado
 Read to reconnect.|Odczytaj klawiaturę, aby połączyć ponownie.|Zum Verbinden Tastatur lesen.|Lisez le clavier pour reconnecter.|Считайте профиль для подключения.|Lee el teclado para reconectar.

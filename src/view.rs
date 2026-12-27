@@ -435,7 +435,7 @@ impl App {
         for i in 1..=100 {
             let t = i as f32 / 100.;
             let phase = t * std::f32::consts::TAU * 10.;
-            let next = (start + len*t + phase.sin()*0.06*u, mid + phase.sin()*0.12*u);
+            let next = (start + len*t + (phase.cos()-1.)*0.10*u, mid + phase.sin()*0.12*u);
             d.line(last.0, last.1, next.0, next.1, (0.14*u).max(1.), edge);
             d.line(last.0, last.1 - 0.025*u, next.0, next.1 - 0.025*u, (0.06*u).max(1.), highlight);
             last = next;
@@ -830,8 +830,7 @@ impl App {
                 let aspect = 19.44 / 7.48;
                 let center_y = top + height * 0.307;
                 let clearance = (center_y - title - size / 2.).min(panel.y - center_y);
-                // Leave room for the visible coil above the case.
-                let bw = (width * width_fraction).min(2. * (clearance - 10. * s) * aspect / 1.22);
+                let bw = (width * width_fraction).min(2. * (clearance - 10. * s) * aspect);
                 let bh = bw / aspect;
                 self.board(
                     d,

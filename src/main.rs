@@ -172,9 +172,16 @@ impl Window {
             {
                 let b = self.app.board_bounds;
                 let top = b.w / 19.44 * 0.9;
-                if let Some((snapshot, bounds)) = Surface::capture(&self.base, r(b.x, b.y - top, b.w, b.h + top)) {
+                if let Some((mut snapshot, bounds)) = Surface::capture(&self.base, r(b.x, b.y - top, b.w, b.h + top)) {
                     let old_bg = crate::theme::Appearance::from_dword(old.appearance).palette().bg;
-                    previous.fill(bounds, old_bg);
+                    let cable_left = b.x + b.w * 0.54;
+                    let cable_right = b.x + b.w * 0.88;
+                    // Exclude the unrelated page heading from the departing keyboard crop.
+                    let strip_h = b.y - bounds.y;
+                    snapshot.fill(r(0., 0., cable_left - bounds.x, strip_h), old_bg);
+                    snapshot.fill(r(cable_right - bounds.x, 0., bounds.right() - cable_right, strip_h), old_bg);
+                    previous.fill(b, old_bg);
+                    previous.fill(r(cable_left, bounds.y, cable_right-cable_left, strip_h), old_bg);
                     self.keyboard_exit = Some(KeyboardExit {
                         previous: snapshot, bounds, start: Instant::now(),
                     });
