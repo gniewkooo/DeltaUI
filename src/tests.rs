@@ -1445,6 +1445,27 @@ fn white_coil_detaches_at_the_center_rear_socket_without_changing_the_board() {
     assert_eq!(app.board_bounds, b);
     assert_eq!(surface.pixels()[y*1366+x] & 0xffffff, app.palette().bg);
     // The exposed metal is proportional and stops before the unmodified case.
-    let metal_y = (b.y - 0.245*u).round() as usize;
+    let metal_y = (b.y - 0.30*u).round() as usize;
     assert_ne!(surface.pixels()[metal_y*1366+x] & 0xffffff, app.palette().bg);
+}
+
+#[test]
+fn full_length_coil_fits_above_the_keyboard_at_supported_window_sizes() {
+    let mut app = App::new(0);
+    app.device_connected = true;
+    app.page = 2;
+    for (w, h) in [(760, 590), (1366, 700), (1920, 960)] {
+        let mut surface = Surface::new(w, h);
+        app.render(&mut surface);
+        let b = app.board_bounds;
+        let u = b.w / 19.44;
+        let head = (84. * app.s).min(h as f32 * 0.105);
+        let top = head + if w < 1000 { 58. * app.s } else { 0. };
+        let panel_y = top + (h as f32 - top) * 0.531;
+        assert!(b.y - crate::view::COIL_CLEARANCE_UNITS * u >= top);
+        assert!(b.bottom() <= panel_y);
+        let x = (b.x + b.w * 0.465).round() as usize;
+        let y = (b.y - 2.7*u).round() as usize;
+        assert_ne!(surface.pixels()[y*w as usize+x] & 0xffffff, app.palette().bg);
+    }
 }

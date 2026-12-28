@@ -1,6 +1,8 @@
 use crate::i18n::{message, tr};
 use crate::{draw::*, matrix::*, model::*, win::GetKeyState};
 use Act::*;
+// Measured from the reference photo using one key pitch as the unit.
+pub const COIL_CLEARANCE_UNITS: f32 = 5.15;
 const ICONS: [&str; 6] = ["\u{e80f}", "cube", "sun", "macro", "snap", "\u{e713}"];
 const ASSIGN: [&str; 8] = [
     "\u{e9e9}", "\u{e765}", "\u{e962}", "\u{e713}", "\u{e768}", "\u{e8c8}", "\u{e80a}", "\u{e738}",
@@ -414,24 +416,24 @@ impl App {
     }
     // White braided cable: USB-C plug, straight lead, closely packed
     // horizontal turns, and a short lead curving upwards at the far end.
-    // The reference cable's long vertical legs are compacted to fit the UI.
+    // Preserve the photographed proportions; layout reserves space above the board.
     fn coil_cable(&self, d: &mut Surface, b: R, mini: bool) {
         let u = b.w / 19.44;
         if u < 5. { return; }
         let x = b.x + b.w * 0.465;
-        let y = b.y - 1.10 * u;
-        let gap = if self.device_connected { 0. } else { 0.36 * u };
+        let y = b.y - 4.18 * u;
+        let gap = if self.device_connected { 0. } else { 0.46 * u };
         let tip = b.y - gap;
         let edge = 0x92979c;
         let braid = 0xd9dce0;
         let light = 0xf2f3f4;
-        let turn_pitch = 0.19*u;
+        let turn_pitch = 0.215*u;
         let start = x + 0.13*u;
-        let length = 30. * turn_pitch;
-        // The upward lead is the reference axis. 91 degrees is almost
-        // horizontal, dipping by one degree to the right as in the photo.
+        let length = 31. * turn_pitch;
+        // The upward lead is the reference axis. 89 degrees is almost
+        // horizontal, rising by one degree towards the right.
         // Rotate the full coil geometry, rather than stretching its turns.
-        let angle = 1_f32.to_radians();
+        let angle = -1_f32.to_radians();
         let (sin, cos) = angle.sin_cos();
         let point = |along: f32, normal: f32| {
             (start + along*cos - normal*sin, y + along*sin + normal*cos)
@@ -440,52 +442,52 @@ impl App {
             d.line(a.0, a.1, b.0, b.1, width, color);
         };
         let cord = |d: &mut Surface, a: (f32,f32), b: (f32,f32)| {
-            stroke(d, a, b, (0.16*u).max(1.2), edge);
-            stroke(d, a, b, (0.115*u).max(0.9), braid);
-            stroke(d, (a.0 - 0.02*u,a.1), (b.0 - 0.02*u,b.1), (0.045*u).max(0.6), light);
+            stroke(d, a, b, (0.20*u).max(1.2), edge);
+            stroke(d, a, b, (0.145*u).max(0.9), braid);
+            stroke(d, (a.0 - 0.02*u,a.1), (b.0 - 0.02*u,b.1), (0.055*u).max(0.6), light);
         };
         // Fixed coil and tail; only the loose plug and its straight leg
         // travel when disconnected, so the gap clearly reveals the socket.
-        cord(d, (x, tip - 0.53*u), (x, y + 0.12*u));
-        cord(d, (x, y + 0.12*u), (x + 0.06*u, y - 0.08*u));
-        cord(d, (x + 0.06*u, y - 0.08*u), point(0., -0.13*u));
-        cord(d, point(length, 0.12*u), point(length + 0.15*u, -0.04*u));
+        cord(d, (x, tip - 0.92*u), (x, y + 0.29*u));
+        cord(d, (x, y + 0.29*u), (x + 0.045*u, y - 0.16*u));
+        cord(d, (x + 0.045*u, y - 0.16*u), point(0., -0.30*u));
+        cord(d, point(length, 0.29*u), point(length + 0.16*u, 0.12*u));
         // Fade the far end smoothly into the actual surrounding theme.
         let bg = if mini { self.palette().side } else { self.palette().bg };
         for i in 0..24 {
             let t = i as f32 / 24.;
             let q = (i+1) as f32 / 24.;
             let opacity = 1. - t*t*(3.-2.*t);
-            let a = point(length + (0.15 + 0.05*t)*u, -(0.04 + 0.43*t)*u);
-            let z = point(length + (0.15 + 0.05*q)*u, -(0.04 + 0.43*q)*u);
-            stroke(d, a, z, (0.16*u).max(1.2), mix(bg, edge, opacity));
-            stroke(d, a, z, (0.115*u).max(0.9), mix(bg, braid, opacity));
+            let a = point(length + (0.16 + 0.10*t)*u, (0.12 - 0.65*t)*u);
+            let z = point(length + (0.16 + 0.10*q)*u, (0.12 - 0.65*q)*u);
+            stroke(d, a, z, (0.20*u).max(1.2), mix(bg, edge, opacity));
+            stroke(d, a, z, (0.145*u).max(0.9), mix(bg, braid, opacity));
             stroke(d, (a.0 - 0.02*u,a.1), (z.0 - 0.02*u,z.1),
-                (0.045*u).max(0.6), mix(bg, light, opacity));
+                (0.055*u).max(0.6), mix(bg, light, opacity));
         }
         // Layered cylindrical core and individual braided turns, all using
         // the rotated frame so they retain their original proportions.
-        stroke(d, point(0., 0.), point(length, 0.), 0.50*u, 0xa6a9ad);
-        stroke(d, point(0., -0.035*u), point(length, -0.035*u), 0.40*u, 0xe7e9eb);
-        for i in 0..31 {
+        stroke(d, point(0., 0.), point(length, 0.), 0.92*u, 0xa6a9ad);
+        stroke(d, point(0., -0.055*u), point(length, -0.055*u), 0.79*u, 0xe7e9eb);
+        for i in 0..32 {
             let tx = i as f32 * turn_pitch;
-            stroke(d, point(tx + 0.055*u, -0.175*u), point(tx - 0.055*u, 0.175*u),
-                (0.19*u).max(1.2), 0x9ca1a6);
-            stroke(d, point(tx + 0.037*u, -0.175*u), point(tx - 0.073*u, 0.165*u),
-                (0.145*u).max(0.9), braid);
-            stroke(d, point(tx + 0.013*u, -0.175*u), point(tx - 0.097*u, 0.155*u),
-                (0.055*u).max(0.6), light);
+            stroke(d, point(tx + 0.07*u, -0.36*u), point(tx - 0.07*u, 0.36*u),
+                (0.225*u).max(1.2), 0x9ca1a6);
+            stroke(d, point(tx + 0.045*u, -0.36*u), point(tx - 0.095*u, 0.35*u),
+                (0.175*u).max(0.9), braid);
+            stroke(d, point(tx + 0.015*u, -0.36*u), point(tx - 0.125*u, 0.33*u),
+                (0.065*u).max(0.6), light);
         }
         // Strain relief and the off-white moulded connector. The silver
         // USB-C tip is only exposed when the plug is unplugged.
-        d.round(r(x - 0.10*u, tip - 0.66*u, 0.20*u, 0.16*u), 0.04*u, 0xbfc4c9);
-        let body = r(x - 0.235*u, tip - 0.53*u, 0.47*u, 0.53*u);
+        d.round(r(x - 0.14*u, tip - 0.94*u, 0.28*u, 0.23*u), 0.04*u, 0xbfc4c9);
+        let body = r(x - 0.29*u, tip - 0.72*u, 0.58*u, 0.72*u);
         d.shade(body, 0.045*u, |v, _| mix(0xb9bec4, 0xf2f3f4,
             (1. - (v-0.44).abs()*1.6).clamp(0.,1.)));
         if !self.device_connected {
             // 8.4 mm USB-C shell relative to an approximately 12 mm
             // moulded housing; the exposed metal stays outside the case.
-            d.shade(r(x - 0.17*u, tip, 0.34*u, 0.23*u), 0.045*u,
+            d.shade(r(x - 0.21*u, tip, 0.42*u, 0.31*u), 0.045*u,
                 |v, _| mix(0x929aa2, 0xe7eaed, (1. - (v-0.42).abs()*1.7).clamp(0.,1.)));
         }
     }
@@ -769,7 +771,7 @@ impl App {
                 let mw = (sw * 0.75).min(310. * s);
                 let mini = r(
                     main + (side - mw) / 2.,
-                    head + 82. * s,
+                    head + 56. * s + COIL_CLEARANCE_UNITS * (mw / 19.44),
                     mw,
                     mw * 7.48 / 19.44,
                 );
@@ -871,15 +873,21 @@ impl App {
                     0.66
                 };
                 let aspect = 19.44 / 7.48;
-                let center_y = top + height * 0.307;
-                let clearance = (center_y - title - size / 2.).min(panel.y - center_y);
-                let bw = (width * width_fraction).min(2. * (clearance - 10. * s) * aspect);
+                // Fit the keyboard and its full-length proportional cable as
+                // one visual unit, keeping the controls' existing panel area.
+                let margin = 8. * s;
+                let available = (panel.y - top - 2. * margin).max(1.);
+                let bw = (width * width_fraction)
+                    .min(available * 19.44 / (7.48 + COIL_CLEARANCE_UNITS));
                 let bh = bw / aspect;
+                let cable_height = COIL_CLEARANCE_UNITS * (bw / 19.44);
+                let visual_top = top + margin + (available - bh - cable_height).max(0.) * 0.5;
+                let board_y = visual_top + cable_height;
                 self.board(
                     d,
                     r(
                         (main - bw) / 2. + if w >= 1440. { width * 0.1 } else { 0. },
-                        center_y - bh / 2.,
+                        board_y,
                         bw,
                         bh,
                     ),
