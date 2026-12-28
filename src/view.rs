@@ -465,7 +465,9 @@ impl App {
         let u = b.w / 19.44;
         if u < 5. { return; }
         let x = b.x + b.w * 0.465;
-        let y = b.y - 4.18 * u;
+        // Shorten only the straight lead by ten percent; the released
+        // vertical space is used for the fading far end of the cable.
+        let y = b.y - 3.883 * u;
         let gap = if self.device_connected { 0. } else { 0.46 * u };
         let tip = b.y - gap;
         let turn_pitch = 0.215*u;
@@ -504,7 +506,7 @@ impl App {
         let upper_tail = point(length+0.26*u,-0.07*u);
         braided_tube(d, point(length-0.04*u,0.33*u), lower_tail, 0.205*u, false);
         braided_tube(d, lower_tail, upper_tail, 0.205*u, false);
-        braided_tube(d, upper_tail, point(length+0.30*u,-0.75*u), 0.205*u, true);
+        braided_tube(d, upper_tail, point(length+0.30*u,-1.047*u), 0.205*u, true);
         // Strain relief and the off-white moulded connector. The silver
         // USB-C tip is only exposed when the plug is unplugged.
         d.round(r(x - 0.14*u, tip - 0.94*u, 0.28*u, 0.23*u), 0.04*u, 0xe1e0dc);
