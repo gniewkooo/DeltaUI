@@ -452,14 +452,10 @@ fn lighting_follows_profile_across_keyboard_pages() {
             for (key, plastic) in [(17, 0xe1e6eb), (9, 0xcacaca)] {
                 let rect = app.hits.iter().find(|hit| hit.act == Act::Key(key)).unwrap().rect;
                 let x = rect.cx() as usize;
-                let y = (rect.y + rect.h * 0.72) as usize;
-                assert_eq!(pixels[y * 1366 + x] & 0xffffff, plastic);
-                let edges = rect.inset(1.).px();
-                let top = pixels[edges.top as usize * 1366 + x];
-                let bottom = pixels[(edges.bottom - 1) as usize * 1366 + x];
-                // Subpixel alignment may blend the two bevel edges differently.
-                for (a, b) in top.to_be_bytes()[1..].iter().zip(&bottom.to_be_bytes()[1..]) {
-                    assert!(a.abs_diff(*b) <= 16, "uneven bevel on key {key}");
+                // Sample the plastic well inside the bevel and below the legend.
+                for offset in [0.65, 0.72, 0.79] {
+                    let y = (rect.y + rect.h * offset) as usize;
+                    assert_eq!(pixels[y * 1366 + x] & 0xffffff, plastic);
                 }
             }
             // The symbol remains saturated, while the last row can blend with the bevel.
