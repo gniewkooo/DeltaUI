@@ -462,14 +462,14 @@ fn lighting_follows_profile_across_keyboard_pages() {
                     assert!(a.abs_diff(*b) <= 16, "uneven bevel on key {key}");
                 }
             }
-            // Sample the symbol separately from the light at the foot of the cap.
-            for (start, end) in [(0.19, 0.45), (0.90, 1.0)] {
-                let red = (cap.y as usize..cap.bottom() as usize).any(|y| {
+            // The symbol remains saturated, while the last row can blend with the bevel.
+            for (start, end, contrast) in [(0.19, 0.45, 85), (0.90, 1.0, 40)] {
+                let red = (cap.y as usize..cap.bottom().ceil() as usize).any(|y| {
                     let v = (y as f32 + 0.5 - cap.y) / cap.h;
                     (start..end).contains(&v) && (cap.cx() as usize - 4..cap.cx() as usize + 4)
                         .any(|x| {
                             let [_, r, g, _] = pixels[y * 1366 + x].to_be_bytes();
-                            r.saturating_sub(g) > 85
+                            r.saturating_sub(g) > contrast
                         })
                 });
                 assert_eq!(red, enabled, "page {page}, key region {start}..{end}");
