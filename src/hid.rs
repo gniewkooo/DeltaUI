@@ -112,3 +112,19 @@ impl Transport for Keyboard {
         Ok(data)
     }
 }
+
+// Windows reserves keyboard collections for system input. Zero desired
+// access still allows querying the HID product string without reading reports.
+pub fn matches_keyboard(path: &[u16]) -> bool {
+    let Ok(file) = OpenOptions::new()
+        .read(true)
+        .access_mode(0)
+        .share_mode(3)
+        .open(std::ffi::OsString::from_wide(path))
+    else {
+        return false;
+    };
+    let mut product = [0u16; 126];
+    (unsafe { HidD_GetProductString(file.as_raw_handle(), product.as_mut_ptr(), 252) != 0 })
+        && DEVICE.matches_product(&String::from_utf16_lossy(&product))
+}

@@ -1373,3 +1373,86 @@ fn appearance_changes_through_settings_without_editing_keyboard_profile() {
     assert_eq!(canvas.pixels()[0] & 0xffffff, app.appearance.palette().panel);
     assert_ne!(canvas.pixels()[0] & 0xffffff, initial_bg);
 }
+
+#[test]
+fn single_instance_guard_blocks_duplicates_until_exit() {
+    let name = format!(r"Local\DeltaUI.Test.{}", std::process::id());
+    let first = crate::claim_instance(&name).unwrap().unwrap();
+    assert!(crate::claim_instance(&name).unwrap().is_none());
+    drop(first);
+    assert!(crate::claim_instance(&name).unwrap().is_some());
+}
+
+#[test]
+fn preview_tracks_chords_repeats_and_releases_by_device() {
+    let mut a = App::new(0);
+    a.device_change(42, true);
+    a.preview_key(Some(11), 65, 0, true);
+    assert!(!a.held[9]);
+    a.preview_key(Some(42), 65, 0, true);
+    assert!(a.held[9]);
+    let pulse = a.key_pulse[9];
+    a.dirty = false;
+    a.preview_key(Some(42), 65, 0, true);
+    assert!(!a.dirty);
+    assert_eq!(a.key_pulse[9], pulse);
+    a.preview_key(Some(42), 65, 0, false);
+    assert!(!a.held[9]);
+
+    for (vk, flags) in [(17, 0), (16, 54 << 16), (39, 1 << 24), (65, 0)] {
+        a.preview_key(Some(42), vk, flags, true);
+    }
+    a.lost_focus();
+    a.device_change(11, false);
+    assert!(!a.disconnected && a.plug_motion.is_none());
+    assert!([11, 70, 82, 9].iter().all(|&i| a.held[i]));
+    a.preview_key(Some(42), 17, 0, false);
+    assert!(!a.held[11] && a.held[70] && a.held[82] && a.held[9]);
+}
+
+#[test]
+fn unplug_during_hold_extinguishes_board_and_reconnect_restores_it() {
+    let mut a = App::new(0);
+    a.reduced = false;
+    a.device_change(42, true);
+    a.edit("effect 5 0\ncolor 255 0 0\nmulti 5 0".into());
+    let mut canvas = Surface::new(1366, 700);
+    a.render(&mut canvas);
+    let b = a.board_bounds;
+    let pitch = b.w / 19.44;
+    let x = (b.x + 9.87 * pitch) as usize;
+    let gap = (b.y - 0.26 * pitch) as usize * 1366 + x;
+    let tip = (b.y - 0.64 * pitch) as usize * 1366 + x;
+    let cap = key_rect(&a, 9);
+    let led = cap.y.round() as usize * 1366 + cap.cx() as usize;
+    let lit = canvas.pixels()[led];
+    let connected = canvas.pixels()[gap];
+    a.preview_key(Some(42), 65, 0, true);
+    a.device_change(42, false);
+    assert!(a.disconnected && a.plug_motion.is_some());
+    assert!(a.held.iter().all(|&v| !v) && a.key_pulse.iter().all(Option::is_none));
+    a.preview_key(Some(42), 65, 0, true);
+    a.keyboard(65, 0, true);
+    assert!(!a.held[9]);
+    a.render(&mut canvas);
+    let dark = canvas.pixels()[led];
+    assert_ne!(dark, lit);
+    a.plug_motion.as_mut().unwrap().0 -= std::time::Duration::from_millis(250);
+    a.advance_plug();
+    a.render(&mut canvas);
+    assert_eq!(a.board_bounds, b);
+    assert_eq!(canvas.pixels()[led], dark);
+    assert_eq!(a.plug_offset, 1.);
+    let bg = canvas.ui.bg;
+    assert_eq!(canvas.pixels()[gap], bg);
+    assert_ne!(canvas.pixels()[tip], bg);
+    a.device_change(73, true);
+    a.plug_motion.as_mut().unwrap().0 -= std::time::Duration::from_millis(250);
+    a.advance_plug();
+    a.render(&mut canvas);
+    assert_eq!(a.plug_offset, 0.);
+    assert_eq!(canvas.pixels()[gap], connected);
+    assert_eq!(canvas.pixels()[led], lit);
+    a.preview_key(Some(73), 65, 0, true);
+    assert!(a.held[9]);
+}

@@ -395,6 +395,11 @@ pub struct App {
     pub scroll: usize,
     pub visible: usize,
     pub recording: Option<(usize, Instant)>,
+    pub device: Option<H>,
+    pub disconnected: bool,
+    pub plug_offset: f32,
+    pub plug_motion: Option<(Instant, f32)>,
+    pub recorded_down: [bool; 96],
     pub held: [bool; 96],
     pub key_pulse: [Option<Instant>; 96],
     pub rgb_phase: Option<f32>,
@@ -476,6 +481,11 @@ impl App {
             scroll: 0,
             visible: 1,
             recording: None,
+            device: None,
+            disconnected: false,
+            plug_offset: 0.,
+            plug_motion: None,
+            recorded_down: [false; 96],
             held: [false; 96],
             key_pulse: [None; 96],
             rgb_phase: None,
@@ -510,7 +520,7 @@ impl App {
     pub fn rgb_animates(&self) -> bool {
         let cfg = &self.profile.blocks[0];
         let effect = cfg[9] as usize;
-        !self.reduced && !matches!(effect, 5 | 14)
+        !self.disconnected && !self.reduced && !matches!(effect, 5 | 14)
             && self.brightness_percent[effect] > 0
             && cfg[24 + effect] < 5
     }

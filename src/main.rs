@@ -9,6 +9,7 @@ mod lighting;
 mod matrix;
 mod model;
 mod protocol;
+mod raw;
 mod settings;
 mod theme;
 #[cfg(test)]
@@ -310,6 +311,23 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
         }
         let a = &mut window.app;
         match msg {
+            0xfe => { // WM_INPUT_DEVICE_CHANGE
+                if w == 2 {
+                    a.device_change(l, false);
+                } else if w == 1 && a.device.is_none() && raw::supported(l) {
+                    a.device_change(l, true);
+                }
+            }
+            0xff => { // WM_INPUT, foreground packets require DefWindowProc cleanup
+                if let Some((device, vk, flags, down)) = raw::read(l) {
+                    a.preview_key(Some(device), vk, flags, down);
+                    if a.dirty {
+                        refresh(a);
+                    }
+                }
+                drop(state);
+                return DefWindowProcW(h, msg, w, l);
+            }
             15 => {
                 let mut paint: Paint = std::mem::zeroed();
                 let dc = BeginPaint(h, &mut paint);
@@ -318,7 +336,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 window.paint(dc, paint.area, b.right, b.bottom);
                 EndPaint(h, &paint);
                 // WM_TIMER has lower priority than input and posted worker results.
-                if window.reveal.is_some() || window.app.popup.as_ref().is_some_and(Popup::animated) {
+                if window.app.plug_motion.is_some() || window.reveal.is_some() || window.app.popup.as_ref().is_some_and(Popup::animated) {
                     SetTimer(h, FRAME_TIMER, 16, 0);
                 }
                 if window.rgb_running() && IsIconic(h) == 0 {
@@ -340,6 +358,11 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             }
             0x113 if w == FRAME_TIMER => {
                 KillTimer(h, FRAME_TIMER);
+                if a.plug_motion.is_some() {
+                    a.advance_plug();
+                    refresh(a);
+                    return 0;
+                }
                 if window.reveal.is_some() {
                     InvalidateRect(h, &a.inspector.px(), 0);
                 } else if a.popup.as_ref().is_some_and(Popup::animated) {
@@ -492,10 +515,33 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
         0
     })
 }
+const WINDOW_CLASS: &str = "DeltaUIRust";
+
+struct Instance(H);
+
+impl Drop for Instance {
+    fn drop(&mut self) {
+        unsafe { CloseHandle(self.0); }
+    }
+}
+
+fn claim_instance(name: &str) -> std::io::Result<Option<Instance>> {
+    let name = wide(name);
+    unsafe {
+        let handle = CreateMutexW(null(), 0, name.as_ptr());
+        let error = GetLastError();
+        if handle == 0 {
+            return Err(std::io::Error::from_raw_os_error(error as i32));
+        }
+        let guard = Instance(handle);
+        Ok((error != 183).then_some(guard)) // ERROR_ALREADY_EXISTS
+    }
+}
+
 fn create_window() -> H {
     unsafe {
         let instance = GetModuleHandleW(null());
-        let name = wide("DeltaUIRust");
+        let name = wide(WINDOW_CLASS);
         let class = Class {
             style: 3,
             proc: window_proc,
@@ -534,12 +580,30 @@ fn create_window() -> H {
 fn main() {
     unsafe {
         SetProcessDpiAwarenessContext(-4);
+        let _instance = match claim_instance(r"Local\DeltaUI.SingleInstance") {
+            Ok(Some(guard)) => guard,
+            Ok(None) => {
+                let existing = FindWindowW(wide(WINDOW_CLASS).as_ptr(), null());
+                if existing != 0 {
+                    if IsIconic(existing) != 0 {
+                        ShowWindowAsync(existing, 9); // SW_RESTORE
+                    }
+                    SetForegroundWindow(existing);
+                }
+                return;
+            }
+            Err(error) => {
+                dialog(0, &error.to_string(), false);
+                return;
+            }
+        };
         let hwnd = create_window();
         if hwnd == 0 {
             dialog(0, "Cannot open the application window.", false);
             return;
         }
         let mut window = Window::new(hwnd);
+        window.app.device = raw::listen(hwnd);
         apply_titlebar_theme(hwnd, window.app.appearance);
         window.app.start(Job::Init);
         WINDOW.with(|v| *v.borrow_mut() = Some(window));

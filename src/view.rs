@@ -22,7 +22,7 @@ const FADE: f32 = 40.;
 const CASE_WHITE: Color = 0xe1e6eb;
 const CASE_BASE: Color = 0xd7dce1;
 
-fn draw_coil(d: &mut Surface, board: R) {
+fn draw_coil(d: &mut Surface, board: R, offset: f32) {
     let unit = board.w / 19.44;
     let scale = unit / PHOTO_PITCH;
     if scale <= 0. {
@@ -32,8 +32,10 @@ fn draw_coil(d: &mut Surface, board: R) {
     let port = board.x + (0.62 + 8.5 + 0.75) * unit;
     let (w, h) = (d.w, d.h);
     // Back of the winding fills gaps between front turns.
-    d.round(r(port, board.y - 298. * scale, 430. * scale, 52. * scale),
-            12. * scale, 0x999fa7);
+    d.shade(r(port, board.y - 298. * scale, 430. * scale, 52. * scale),
+            12. * scale, |_, _| 0x999fa7);
+    // Filter the fine braid when the strand is only a few pixels wide.
+    let weave_strength = 0.065 * ((scale - 0.35) / 0.55).clamp(0., 1.);
     let pixels = d.pixels();
     let top = board.y - CABLE_HEIGHT * scale;
     let mut strand = |left: f32, right: f32, low: f32, high: f32, turn: Option<i32>| {
@@ -72,7 +74,7 @@ fn draw_coil(d: &mut Surface, board: R) {
                 let normal = (1. - (dist / radius).powi(2)).max(0.).sqrt();
                 let weave = ((y + x) * 1.26).sin() * ((y - x) * 1.26).cos();
                 let light = 0.13 + 0.72 * normal - 0.16 * x / radius
-                    + 0.10 * t + 0.065 * weave;
+                    + 0.10 * t + weave_strength * weave;
                 let color = mix(0xa6aeb8, CASE_WHITE, light);
                 let p = &mut pixels[(row * w + col) as usize];
                 *p = mix(*p, color, coverage * fade);
@@ -83,22 +85,39 @@ fn draw_coil(d: &mut Surface, board: R) {
         let x = 1. + 13.42 * i as f32;
         strand(x - 15., x + 15., 239., 305., Some(i));
     }
-    strand(-16., 16., 50., 305., None);
+    let lift = 52. * offset;
+    strand(-16., 16., 50. + lift, 305., None);
     strand(409., 445., 239., CABLE_HEIGHT + FADE / scale, None);
 
     let plug = |width: f32, height: f32, offset: f32| {
-        r(port - width * scale / 2., board.y - (height + offset) * scale,
+        r(port - width * scale / 2., board.y - (height + offset + lift) * scale,
           width * scale, height * scale)
     };
     d.shade(plug(20., 19., 43.), 3. * scale, |x, y| {
         mix(0x9ca5af, CASE_WHITE, 1. - (x - 0.4).abs() * 1.5 - y * 0.24)
     });
-    let mut housing = plug(36., 51., -4.);
-    housing.h = board.y.round() - housing.y;
+    if lift > 0. {
+        let mut tip = plug(23., 17., -16.);
+        tip.h = tip.h.min(board.y - tip.y);
+        d.shade(tip, 2. * scale, |x, y| {
+            mix(0x677381, 0xd5dce2, (1. - (2. * x - 1.).abs()) * (1. - y * 0.3))
+        });
+    }
+    let housing = plug(36., 47., 0.);
     d.shade(housing, 4. * scale, |x, y| {
         let bevel = (x.min(1. - x).min(y) * 12.).min(1.);
         mix(0xa3aab3, CASE_WHITE, 0.35 + bevel * 0.6 - x * 0.18 - y * 0.14)
     });
+}
+
+fn legend_ink(rgb: Color, level: f32, pressed: bool) -> Color {
+    if pressed {
+        return 0x151b26;
+    }
+    let [_, r, g, b] = rgb.to_be_bytes();
+    let luma = (0.213 * r as f32 + 0.715 * g as f32 + 0.072 * b as f32).max(1.);
+    let tint = mix(0, rgb, (62. / luma).min(0.72));
+    mix(0x272d38, tint, level)
 }
 
 // Round a small triangular core by the same radius on all three sides.
@@ -639,9 +658,17 @@ impl App {
             let e = (x.min(1. - x) * 19.44).min(y.min(1. - y) * 7.48);
             mix(CASE_BASE, CASE_WHITE, (0.28 - e) * 2.5)
         });
+        if !mini && self.plug_offset > 0. {
+            let port = b.x + 9.87 * unit;
+            let socket = r(port - 0.26 * unit, b.y, 0.52 * unit, 0.13 * unit);
+            d.round(socket, unit * 0.06, 0x87919b);
+            d.round(socket.inset(unit * 0.026), unit * 0.04, 0x303841);
+        }
         let cfg = &self.profile.blocks[0];
         let effect = cfg[9] as usize;
-        let brightness = self.brightness_percent[effect] as f32 / 100.;
+        let brightness = if self.disconnected { 0. } else {
+            self.brightness_percent[effect] as f32 / 100.
+        };
         let multicolor = effect != 14 && cfg[38 + effect] == 8;
         let rgb_keyboard = self.rgb_keyboard();
         let phase = self.rgb_phase;
@@ -700,8 +727,9 @@ impl App {
                 inside.h -= unit * 0.10;
             }
             let base = if pressed { 0x90939a } else if white { CASE_WHITE } else { 0xcacaca };
-            let ink = if animated { mix(0x48484a, rgb, light) }
-                else if light > 0. { rgb } else { 0x48484a };
+            // Keep the full LED color in the gaps. Limit the ink luminance
+            // independently so even white LEDs remain legible on pale caps.
+            let ink = legend_ink(rgb, light, pressed);
             if !mini {
                 let paired = self.page == 4
                     && CODES[i] != 0
@@ -762,12 +790,16 @@ impl App {
                 23 | 65 => "Alt",
                 _ => LABELS[i],
             };
-            let text = r(cap.x, cap.y + unit * if pressed { 0.205 } else { 0.105 }, cap.w, unit * 0.43);
+            // The physical keycaps have top-center legends. Keep their baseline
+            // stable across selection changes and move it with the key travel.
+            let travel = if pressed { 0.10 } else { 0. };
+            let text = r(cap.x + unit * 0.06, cap.y + unit * (0.09 + travel),
+                         cap.w - unit * 0.12, unit * 0.43);
             if pitch >= legend_min_pitch {
-                let font_size = (unit * 0.28).max(10.);
+                let font_size = (unit * 0.29).max(10.);
                 match i {
                     17 => key_legend(d, text, font_size, true, ink),
-                    76 | 82 | 89 | 95 => key_arrow(d, text, font_size, i, ink),
+                    76 | 82 | 89 | 95 => key_arrow(d, text, font_size * 1.12, i, ink),
                     29 | 79 => {
                         let half = unit * if i == 29 { 0.3 } else { 0.17 };
                         let x = text.cx() - half;
@@ -780,7 +812,7 @@ impl App {
                             }
                         }
                     }
-                    _ => d.write(text, label, font_size, ink, true, 700),
+                    _ => d.legend(text, label, font_size, ink),
                 }
             } else if !mini || i != 29 {
                 d.fill(
@@ -793,6 +825,7 @@ impl App {
         let scroll_lock = unsafe { GetKeyState(0x91) } & 1 != 0;
         // Keep Win Lock unlit because its hardware state is unavailable.
         for (j, active) in [caps_lock, scroll_lock, false].into_iter().enumerate() {
+            let active = active && !self.disconnected;
             let bar = r(
                 b.x + 1.88 * unit,
                 b.y + (0.73 + j as f32 * 0.33) * unit,
@@ -1034,7 +1067,7 @@ impl App {
                     bh,
                 );
                 // The cable stays in the cached background during RGB animation.
-                draw_coil(d, self.board_bounds);
+                draw_coil(d, self.board_bounds, self.plug_offset);
                 self.board(d, self.board_bounds, false, true);
                 match self.page {
                     1 => self.assignment(d, panel, title),
@@ -1954,7 +1987,7 @@ fn coil_fades_above_the_last_turn() {
     let mut surface = Surface::new(1024, 420);
     surface.fill(r(0., 0., 1024., 420.), 0);
     // Half the reference pitch, with the socket at x = 340.
-    draw_coil(&mut surface, r(340. - 9.87 * 32., 300., 19.44 * 32., 7.48 * 32.));
+    draw_coil(&mut surface, r(340. - 9.87 * 32., 300., 19.44 * 32., 7.48 * 32.), 0.);
     let pixels = surface.pixels();
     let level = |y: usize| pixels[y * 1024 + 556] & 255;
     assert_eq!(level(106), 0);

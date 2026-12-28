@@ -89,6 +89,9 @@ extern "system" {
 }
 #[link(name = "kernel32")]
 extern "system" {
+    pub fn CreateMutexW(attributes: *const c_void, owner: i32, name: *const u16) -> H;
+    pub fn GetLastError() -> u32;
+    pub fn CloseHandle(handle: H) -> i32;
     pub fn GetModuleHandleW(s: *const u16) -> H;
 }
 #[repr(C)]
@@ -119,6 +122,9 @@ extern "system" {
         p: *mut c_void,
     ) -> H;
     pub fn IsIconic(h: H) -> i32;
+    pub fn FindWindowW(class: *const u16, title: *const u16) -> H;
+    pub fn SetForegroundWindow(window: H) -> i32;
+    pub fn ShowWindowAsync(window: H, command: i32) -> i32;
     pub fn ShowWindow(h: H, cmd: i32) -> i32;
     pub fn DestroyWindow(h: H) -> i32;
     pub fn LoadCursorW(inst: H, id: usize) -> H;

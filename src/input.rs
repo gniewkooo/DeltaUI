@@ -494,13 +494,13 @@ impl App {
                 if self.events.len() > 78 {
                     self.note("Not enough space to record.", true)
                 } else {
-                    self.held.fill(false);
+                    self.recorded_down.fill(false);
                     self.event = None;
                     self.recording = Some((self.events.len(), Instant::now()))
                 }
             }
             Stop => {
-                if self.held.iter().any(|v| *v) {
+                if self.recorded_down.iter().any(|v| *v) {
                     self.note("Release the keys before stopping.", true)
                 } else if self.recording.take().is_some() {
                     self.update_events()
@@ -680,8 +680,11 @@ impl App {
         self.popup = None;
         self.drag = None;
         self.end_selection();
-        self.held.fill(false);
-        self.key_pulse.fill(None);
+        self.recorded_down.fill(false);
+        if self.device.is_none() {
+            self.held.fill(false);
+            self.key_pulse.fill(None);
+        }
         self.hover = None;
         self.hover_rect = None;
         self.pressed = None;
@@ -697,17 +700,73 @@ impl App {
             self.dirty = true;
         }
     }
+    pub fn device_change(&mut self, device: H, arrived: bool) {
+        if arrived {
+            if self.device.is_some() {
+                return;
+            }
+            self.device = Some(device);
+        } else {
+            if self.device != Some(device) {
+                return;
+            }
+            self.device = None;
+            self.pressed = None;
+            if let Some((start, _)) = self.recording.take() {
+                self.events.truncate(start);
+                self.recorded_down.fill(false);
+            }
+        }
+        self.held.fill(false);
+        self.key_pulse.fill(None);
+        self.disconnected = !arrived;
+        self.plug_motion = Some((Instant::now(), self.plug_offset));
+        self.advance_plug();
+        self.dirty = true;
+    }
+
+    pub fn advance_plug(&mut self) {
+        if let Some((start, from)) = self.plug_motion {
+            let target = u8::from(self.disconnected) as f32;
+            let t = (start.elapsed().as_secs_f32() / 0.22).min(1.);
+            if self.reduced || t >= 1. || from == target {
+                self.plug_offset = target;
+                self.plug_motion = None;
+            } else {
+                self.plug_offset = from + (target - from) * t * t * (3. - 2. * t);
+            }
+            self.dirty = true;
+        }
+    }
+
+    pub fn preview_key(&mut self, device: Option<H>, vk: usize, flags: isize, down: bool) {
+        if self.disconnected || self.device != device {
+            return;
+        }
+        if let Some(i) = physical_key(vk, flags) {
+            if self.held[i] != down {
+                self.held[i] = down;
+                if down {
+                    self.key_pulse[i] = Some(Instant::now());
+                }
+                self.dirty = true;
+            }
+        }
+    }
+
     pub fn keyboard(&mut self, vk: usize, flags: isize, down: bool) -> bool {
+        // Preserve the interactive editor preview before the first USB connection.
+        self.preview_key(None, vk, flags, down);
         let key = physical_key(vk, flags);
         if let Some((start, last)) = self.recording {
             if let Some(i) = key {
-                if down == self.held[i] {
+                if down == self.recorded_down[i] {
                     return true;
                 }
-                if down && self.events.len() + self.held.iter().filter(|h| **h).count() + 2 > 80 {
+                if down && self.events.len() + self.recorded_down.iter().filter(|h| **h).count() + 2 > 80 {
                     return true;
                 }
-                self.held[i] = down;
+                self.recorded_down[i] = down;
                 let ms = if self.events.len() == start {
                     0
                 } else {
@@ -813,15 +872,6 @@ impl App {
             }
             if vk == 27 {
                 self.focus = None;
-                self.dirty = true
-            }
-        }
-        if let Some(i) = key {
-            if down && !self.held[i] {
-                self.key_pulse[i] = Some(Instant::now());
-            }
-            if self.held[i] != down {
-                self.held[i] = down;
                 self.dirty = true
             }
         }

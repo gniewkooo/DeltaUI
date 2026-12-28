@@ -203,11 +203,17 @@ impl Surface {
         for y in q.top.max(0)..q.bottom.min(h) {
             let dy = (y - q.top) as f32 + 0.5;
             let off = (radius - dy.min(bh - dy)).max(0.);
-            let edge = radius - (radius * radius - off * off).sqrt();
+            // Resolve coverage along the corner normal, including shallow
+            // slopes near the horizontal tangent of the rounded rectangle.
             let v = dy / bh;
             for x in q.left.max(0)..q.right.min(w) {
                 let dx = (x - q.left) as f32 + 0.5;
-                let alpha = dx.min(bw - dx) - edge + 0.5;
+                let side = (radius - dx.min(bw - dx)).max(0.);
+                let alpha = if side > 0. && off > 0. {
+                    radius + 0.5 - (side * side + off * off).sqrt()
+                } else {
+                    1.
+                };
                 if alpha <= 0. {
                     continue;
                 }
@@ -359,7 +365,7 @@ impl Surface {
                     1,
                     0,
                     0,
-                    if weight == 700 { 4 } else { 5 },
+                    if weight == 600 { 4 } else { 5 },
                     0,
                     wide(if weight == 1 {
                         "Segoe MDL2 Assets"
@@ -375,6 +381,27 @@ impl Surface {
             })
     }
 
+    // Key legends are literal hardware markings. Fit long labels without
+    // localization, ellipses or ClearType fringes on the supersampled layer.
+    pub fn legend(&mut self, b: R, label: &str, size: f32, ink: Color) {
+        let text = wide(label);
+        let len = text.len() as i32 - 1;
+        let mut bounds = b.px();
+        let flags = 32 | 2048; // SINGLELINE | NOPREFIX
+        unsafe {
+            SelectObject(self.dc, self.font(size, 600));
+            let mut measure = Rect::default();
+            DrawTextW(self.dc, text.as_ptr(), len, &mut measure, flags | 0x400);
+            if measure.right > bounds.right - bounds.left {
+                let fit = size * b.w / measure.right as f32;
+                SelectObject(self.dc, self.font(fit.floor(), 600));
+            }
+            SetTextColor(self.dc, ink.swap_bytes() >> 8);
+            DrawTextW(self.dc, text.as_ptr(), len, &mut bounds, flags | 1 | 4);
+        }
+        self.pending = true;
+    }
+
     pub fn write(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, weight: i32) {
         if s.is_empty() || b.w < 2. {
             return;
@@ -385,9 +412,9 @@ impl Surface {
         unsafe {
             SelectObject(self.dc, font);
             SetTextColor(self.dc, c.swap_bytes() >> 8);
-            // Key legends have their own hover feedback. Measure UI labels with
+            // Measure UI labels with
             // the same selected font used by the ellipsis renderer.
-            if weight != 700 && weight != 1 {
+            if weight != 1 {
                 let mut measured = Rect::default();
                 DrawTextW(self.dc, text.as_ptr(), text.len() as i32 - 1,
                     &mut measured, 0x400 | 32 | 2048);
