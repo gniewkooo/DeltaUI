@@ -449,11 +449,11 @@ fn lighting_follows_profile_across_keyboard_pages() {
             app.render(&mut canvas);
             let cap = app.hits.iter().find(|hit| hit.act == Act::Key(17)).unwrap().rect;
             let pixels = canvas.pixels();
-            for (key, plastic) in [(17, 0xe1e6eb), (9, 0xcacaca)] {
+            for (key, plastic) in [(17, 0x413d3d), (9, 0x302e30)] {
                 let rect = app.hits.iter().find(|hit| hit.act == Act::Key(key)).unwrap().rect;
                 let x = rect.cx() as usize;
                 // Sample the plastic well inside the bevel and below the legend.
-                for offset in [0.65, 0.72, 0.79] {
+                for offset in [0.58, 0.65, 0.72] {
                     let y = (rect.y + rect.h * offset) as usize;
                     assert_eq!(pixels[y * 1366 + x] & 0xffffff, plastic);
                 }
@@ -1279,12 +1279,13 @@ fn pressed_keycap_moves_without_moving_its_hit_target() {
         let y = (cap.y + cap.h * offset) as usize;
         canvas.pixels()[y * 1366 + x] & 0xffffff
     };
-    let top = pixel(&mut canvas, 0.09);
+    // Between the resting face (11%) and the depressed face (21%).
+    let top = pixel(&mut canvas, 0.16);
     app.held[17] = true;
     app.render(&mut canvas);
     assert_eq!(key_rect(&app, 17), cap);
-    assert_ne!(pixel(&mut canvas, 0.09), top);
-    assert_eq!(pixel(&mut canvas, 0.72), 0x90939a);
+    assert_ne!(pixel(&mut canvas, 0.16), top);
+    assert_eq!(pixel(&mut canvas, 0.72), 0x19191c);
 }
 
 #[test]

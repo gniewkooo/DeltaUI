@@ -110,14 +110,71 @@ fn draw_coil(d: &mut Surface, board: R, offset: f32) {
     });
 }
 
-fn legend_ink(rgb: Color, level: f32, pressed: bool) -> Color {
-    if pressed {
-        return 0x151b26;
-    }
+fn legend_ink(rgb: Color, level: f32) -> Color {
+    // Lift dark blues and reds on charcoal without washing out bright LEDs.
     let [_, r, g, b] = rgb.to_be_bytes();
-    let luma = (0.213 * r as f32 + 0.715 * g as f32 + 0.072 * b as f32).max(1.);
-    let tint = mix(0, rgb, (62. / luma).min(0.72));
-    mix(0x272d38, tint, level)
+    let luma = 0.213 * r as f32 + 0.715 * g as f32 + 0.072 * b as f32;
+    let lit = mix(rgb, 0xffffff, ((160. - luma) / (255. - luma).max(1.)).max(0.));
+    mix(0xb9b8ba, lit, level)
+}
+
+fn key_well(d: &mut Surface, cap: R, rgb: Color, light: f32, pressed: bool) -> R {
+    let unit = cap.h;
+    let rim = mix(0x181719, rgb, light);
+    let shine = mix(rim, 0xffffff, light * 0.65);
+    // A translucent lip catches the LED at the top. The sloping walls
+    // recede into shadow below the face, especially on the space bar.
+    d.shade(cap, unit * 0.055, |x, y| {
+        let side = x.min(1. - x) * cap.w / unit;
+        let end = y.min(1. - y);
+        let edge = side.min(end);
+        let north = (1. - y * 4.).max(0.);
+        let ridge = (1. - (edge - 0.021).abs() * 22.).max(0.);
+        let facet = (1. - (side - end).abs() * 14.).max(0.);
+        let wall = mix(0x141316, rim, 0.16 + north * 0.52 + ridge * 0.95);
+        mix(wall, shine, ridge * (0.26 + north * 0.71) + facet * 0.42)
+    });
+    let mut face = cap.inset(unit * 0.083);
+    face.y += unit * 0.025;
+    face.h -= unit * 0.049;
+    if pressed {
+        face.y += unit * 0.10;
+        face.h -= unit * 0.055;
+    }
+    face
+}
+
+fn space_marks(d: &mut Surface, face: R, unit: f32) {
+    let y = face.cy();
+    let ink = 0x514b4c;
+    let stroke = (unit * 0.014).max(0.9);
+    for x in [face.x + 0.38 * unit, face.right() - 0.38 * unit] {
+        d.ring(r(x - unit * 0.18, y - unit * 0.064, unit * 0.36, unit * 0.128),
+               unit * 0.064, stroke, ink);
+    }
+    for j in 0..3 {
+        let x = face.right() - unit * (1.02 + 0.24 * j as f32);
+        for (width, color) in [(0.113 * unit, ink), (0.113 * unit - 2. * stroke, 0x262426)] {
+            if width > 0. {
+                d.line(x, y - unit * 0.14, x - unit * 0.28, y + unit * 0.14, width, color);
+            }
+        }
+    }
+}
+
+fn escape_mark(d: &mut Surface, face: R, unit: f32) {
+    let cx = face.cx();
+    let cy = face.cy();
+    let size = 0.52 * unit;
+    d.frame(r(cx - size * 0.5, cy - size * 0.5, size, size),
+            unit * 0.09, unit * 0.024, 0x44141b, 0x651e25);
+    for j in -2..=2 {
+        let x = cx + j as f32 * unit * 0.061;
+        for sign in [-1., 1.] {
+            d.line(x - unit * 0.05, cy + sign * unit * 0.115,
+                   x + unit * 0.05, cy, unit * 0.022, 0xad5045);
+        }
+    }
 }
 
 // Round a small triangular core by the same radius on all three sides.
@@ -715,21 +772,8 @@ impl App {
         let legend_min_pitch = if mini { 11. } else { 16. };
         for (k, cap, hit_rect, rgb, light, pressed) in caps {
             let i = k.id;
-            let white =
-                k.w > 1. && i != 29 || k.x > 15. || i == 0 || k.y == 0. && k.x > 6. && k.x < 11.;
-            d.shade(cap, unit * 0.085, |x, y| {
-                let center = 1. - (2. * x - 1.).abs();
-                mix(0x383838, rgb, light * (0.73 + (1. - y) * 0.26 + center * 0.12))
-            });
-            let mut inside = cap.inset((unit * 0.037).round().max(1.));
-            if pressed {
-                inside.y += unit * 0.10;
-                inside.h -= unit * 0.10;
-            }
-            let base = if pressed { 0x90939a } else if white { CASE_WHITE } else { 0xcacaca };
-            // Keep the full LED color in the gaps. Limit the ink luminance
-            // independently so even white LEDs remain legible on pale caps.
-            let ink = legend_ink(rgb, light, pressed);
+            let mut inside = key_well(d, cap, rgb, light, pressed);
+            let ink = legend_ink(rgb, light);
             if !mini {
                 let paired = self.page == 4
                     && CODES[i] != 0
@@ -757,11 +801,18 @@ impl App {
                     self.hit(hit_rect, Key(i), if multicolor { "" } else { LABELS[i] });
                 }
             }
-            // Neutral bevel, measured in pixels so wide caps have the same edges.
-            d.shade(inside, unit * 0.10, |x, y| {
+            let base = match i {
+                _ if pressed => 0x19191c,
+                0 => 0x761b25,
+                29 => 0x262426,
+                _ if k.w > 1. || k.x > 15. => 0x413d3d,
+                _ => 0x302e30,
+            };
+            d.shade(inside, unit * 0.112, |x, y| {
                 let edge = (x.min(1. - x) * inside.w).min(y.min(1. - y) * inside.h);
-                let shadow = (1. - edge / (unit * 0.095)).max(0.);
-                mix(base, 0x333333, 0.14 * shadow * shadow)
+                let bevel = (1. - edge / (unit * 0.045)).max(0.);
+                let plastic = mix(base, 0x100f12, bevel * 0.52);
+                mix(plastic, rgb, light * (1. - y * 6.).max(0.) * 0.15)
             });
             let label = match i {
                 1 => "\u{60} ~",
@@ -793,23 +844,30 @@ impl App {
             // The physical keycaps have top-center legends. Keep their baseline
             // stable across selection changes and move it with the key travel.
             let travel = if pressed { 0.10 } else { 0. };
-            let text = r(cap.x + unit * 0.06, cap.y + unit * (0.09 + travel),
-                         cap.w - unit * 0.12, unit * 0.43);
+            let text = r(cap.x + unit * 0.14, cap.y + unit * (0.12 + travel),
+                         cap.w - unit * 0.28, unit * 0.43);
             if pitch >= legend_min_pitch {
-                let font_size = (unit * 0.29).max(10.);
+                let font_size = (unit * 0.30).max(10.);
                 match i {
-                    17 => key_legend(d, text, font_size, true, ink),
-                    76 | 82 | 89 | 95 => key_arrow(d, text, font_size * 1.12, i, ink),
-                    29 | 79 => {
-                        let half = unit * if i == 29 { 0.3 } else { 0.17 };
+                    0 => escape_mark(d, inside, unit),
+                    17 | 77 => key_legend(d, text, font_size, i == 17, ink),
+                    29 => space_marks(d, inside, unit),
+                    71 => {
+                        for (j, height) in [0.09, 0.2, 0.15, 0.24, 0.12].into_iter().enumerate() {
+                            let x = text.cx() + (j as f32 - 2.) * unit * 0.052;
+                            let dy = unit * height * 0.5;
+                            d.line(x, text.cy() - dy, x, text.cy() + dy, unit * 0.03, ink);
+                        }
+                    }
+                    76 | 82 | 89 | 95 => key_arrow(d, text, font_size * 0.87, i, ink),
+                    79 => {
+                        let half = unit * 0.18;
                         let x = text.cx() - half;
                         let y = text.cy().floor() + 0.5;
                         let stroke = (unit * 0.035).max(1.);
                         d.line(x, y, x + half * 2., y, stroke, ink);
-                        if i == 79 {
-                            for sign in [-1., 1.] {
-                                d.line(x, y, x + half * 0.42, y + sign * half * 0.29, stroke, ink);
-                            }
+                        for sign in [-1., 1.] {
+                            d.line(x, y, x + half * 0.42, y + sign * half * 0.29, stroke, ink);
                         }
                     }
                     _ => d.legend(text, label, font_size, ink),
@@ -1994,4 +2052,16 @@ fn coil_fades_above_the_last_turn() {
     assert!(level(110) < level(127) && level(127) < level(147));
     assert_ne!(pixels[295 * 1024 + 340], 0);
     assert_ne!(pixels[164 * 1024 + 440], 0);
+}
+
+#[test]
+fn dark_caps_keep_legends_readable_when_leds_dim() {
+    for color in [0x0000ff, 0xff0000, 0x00ff00, 0xffffff] {
+        assert_eq!(legend_ink(color, 0.), 0xb9b8ba);
+        for level in [0.25, 0.5, 1.] {
+            let [_, r, g, b] = legend_ink(color, level).to_be_bytes();
+            let luma = 0.213 * r as f32 + 0.715 * g as f32 + 0.072 * b as f32;
+            assert!(luma >= 158.);
+        }
+    }
 }
