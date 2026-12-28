@@ -70,6 +70,50 @@ fn key_glow(d: &mut Surface, cap: R, color: Color, brightness: f32) {
     }
 }
 
+// Rounded, softly lit braided textile. This is a true shaded tube (not
+// a stack of contrasting stripes), rendered only when the UI is redrawn.
+fn braided_tube(d: &mut Surface, a: (f32, f32), z: (f32, f32), diameter: f32, fading: bool) {
+    let (w, h) = (d.w, d.h);
+    let radius = (diameter * 0.5).max(0.65);
+    let (dx, dy) = (z.0 - a.0, z.1 - a.1);
+    let len = (dx * dx + dy * dy).sqrt().max(0.001);
+    let (ux, uy) = (dx / len, dy / len);
+    let (nx, ny) = (-uy, ux);
+    let margin = radius + 1.;
+    let pixels = d.pixels();
+    for py in ((a.1.min(z.1)-margin).floor() as i32).max(0)
+        ..((a.1.max(z.1)+margin).ceil() as i32).min(h)
+    {
+        for px in ((a.0.min(z.0)-margin).floor() as i32).max(0)
+            ..((a.0.max(z.0)+margin).ceil() as i32).min(w)
+        {
+            let vx = px as f32 + 0.5 - a.0;
+            let vy = py as f32 + 0.5 - a.1;
+            let along = (vx*ux + vy*uy).clamp(0., len);
+            let across = vx*nx + vy*ny;
+            let (rx, ry) = (vx-along*ux, vy-along*uy);
+            let dist = (rx*rx + ry*ry).sqrt();
+            let coverage = (radius + 0.5 - dist).clamp(0., 1.);
+            if coverage == 0. { continue; }
+            let t = along/len;
+            let fade = if fading { 1. - t*t*(3.-2.*t) } else { 1. };
+            let radial = (dist/radius).clamp(0., 1.);
+            let front = (1. - radial*radial).sqrt();
+            // Soft upper-left lighting and very fine diagonal textile weave.
+            let side = (-0.45*rx - 0.55*ry)/radius;
+            let weave = if diameter >= 3.5 {
+                let warp = ((along + across)*1.12).floor() as i32;
+                let weft = ((along - across)*1.12).floor() as i32;
+                if (warp ^ weft) & 1 == 0 { 0.025 } else { -0.025 }
+            } else { 0. };
+            let l = (0.50 + 0.42*front + 0.20*side + weave).clamp(0.,1.);
+            let color = mix(0x9c9b96, 0xf4f3ef, l);
+            let pixel = &mut pixels[(py*w+px) as usize];
+            *pixel = mix(*pixel, color, coverage*fade);
+        }
+    }
+}
+
 // Align the gaps to whole pixels and smooth only the sloping edges.
 fn key_legend(d: &mut Surface, text: R, font_size: f32, windows: bool, ink: Color) {
     // Match the visible height of the adjacent lettering, excluding font padding.
@@ -424,66 +468,45 @@ impl App {
         let y = b.y - 4.18 * u;
         let gap = if self.device_connected { 0. } else { 0.46 * u };
         let tip = b.y - gap;
-        let edge = 0x92979c;
-        let braid = 0xd9dce0;
-        let light = 0xf2f3f4;
         let turn_pitch = 0.215*u;
         let start = x + 0.13*u;
         let length = 31. * turn_pitch;
-        // The upward lead is the reference axis. 89 degrees is almost
-        // horizontal, rising by one degree towards the right.
-        // Rotate the full coil geometry, rather than stretching its turns.
-        let angle = -1_f32.to_radians();
-        let (sin, cos) = angle.sin_cos();
+        // A 89-degree corner matches the requested orientation.
+        let (sin, cos) = (-1_f32).to_radians().sin_cos();
         let point = |along: f32, normal: f32| {
             (start + along*cos - normal*sin, y + along*sin + normal*cos)
         };
-        let stroke = |d: &mut Surface, a: (f32,f32), b: (f32,f32), width: f32, color: Color| {
-            d.line(a.0, a.1, b.0, b.1, width, color);
-        };
-        let cord = |d: &mut Surface, a: (f32,f32), b: (f32,f32)| {
-            stroke(d, a, b, (0.20*u).max(1.2), edge);
-            stroke(d, a, b, (0.145*u).max(0.9), braid);
-            stroke(d, (a.0 - 0.02*u,a.1), (b.0 - 0.02*u,b.1), (0.055*u).max(0.6), light);
-        };
-        // Fixed coil and tail; only the loose plug and its straight leg
-        // travel when disconnected, so the gap clearly reveals the socket.
-        cord(d, (x, tip - 0.92*u), (x, y + 0.29*u));
-        cord(d, (x, y + 0.29*u), (x + 0.045*u, y - 0.16*u));
-        cord(d, (x + 0.045*u, y - 0.16*u), point(0., -0.30*u));
-        cord(d, point(length, 0.29*u), point(length + 0.16*u, 0.12*u));
-        // Fade the far end smoothly into the actual surrounding theme.
         let bg = if mini { self.palette().side } else { self.palette().bg };
-        for i in 0..24 {
-            let t = i as f32 / 24.;
-            let q = (i+1) as f32 / 24.;
-            let opacity = 1. - t*t*(3.-2.*t);
-            let a = point(length + (0.16 + 0.10*t)*u, (0.12 - 0.65*t)*u);
-            let z = point(length + (0.16 + 0.10*q)*u, (0.12 - 0.65*q)*u);
-            stroke(d, a, z, (0.20*u).max(1.2), mix(bg, edge, opacity));
-            stroke(d, a, z, (0.145*u).max(0.9), mix(bg, braid, opacity));
-            stroke(d, (a.0 - 0.02*u,a.1), (z.0 - 0.02*u,z.1),
-                (0.055*u).max(0.6), mix(bg, light, opacity));
-        }
-        // Layered cylindrical core and individual braided turns, all using
-        // the rotated frame so they retain their original proportions.
-        stroke(d, point(0., 0.), point(length, 0.), 0.92*u, 0xa6a9ad);
-        stroke(d, point(0., -0.055*u), point(length, -0.055*u), 0.79*u, 0xe7e9eb);
+        // One soft shadow below the dense coil, then the continuous braided
+        // lead. The first turn blends into its straight vertical segment.
+        let shadow_a = point(0., 0.11*u);
+        let shadow_z = point(length, 0.11*u);
+        d.line(shadow_a.0, shadow_a.1, shadow_z.0, shadow_z.1, 0.98*u,
+            mix(bg, 0x151515, 0.14));
+        braided_tube(d, (x, tip-0.92*u), (x, y+0.29*u), 0.205*u, false);
+        braided_tube(d, (x, y+0.29*u), (x+0.035*u, y-0.12*u), 0.205*u, false);
+        braided_tube(d, (x+0.035*u, y-0.12*u), point(0.,-0.32*u), 0.205*u, false);
+        // Tight overlapping rounded turns reproduce the photographed white
+        // coil, including its cylindrical cross-section and woven surface.
+        let core_a = point(0.,0.);
+        let core_z = point(length,0.);
+        d.line(core_a.0, core_a.1, core_z.0, core_z.1, 0.88*u, 0xb7b6b0);
         for i in 0..32 {
             let tx = i as f32 * turn_pitch;
-            stroke(d, point(tx + 0.07*u, -0.36*u), point(tx - 0.07*u, 0.36*u),
-                (0.225*u).max(1.2), 0x9ca1a6);
-            stroke(d, point(tx + 0.045*u, -0.36*u), point(tx - 0.095*u, 0.35*u),
-                (0.175*u).max(0.9), braid);
-            stroke(d, point(tx + 0.015*u, -0.36*u), point(tx - 0.125*u, 0.33*u),
-                (0.065*u).max(0.6), light);
+            braided_tube(d, point(tx+0.075*u,-0.36*u),
+                point(tx-0.075*u,0.36*u), 0.232*u, false);
         }
+        // Like the real cable, the last turn bends upwards. Its far end
+        // becomes transparent rather than turning into a hard visible cut.
+        let tail = point(length+0.17*u,0.11*u);
+        braided_tube(d, point(length,0.29*u), tail, 0.205*u, false);
+        braided_tube(d, tail, point(length+0.27*u,-0.59*u), 0.205*u, true);
         // Strain relief and the off-white moulded connector. The silver
         // USB-C tip is only exposed when the plug is unplugged.
-        d.round(r(x - 0.14*u, tip - 0.94*u, 0.28*u, 0.23*u), 0.04*u, 0xbfc4c9);
+        d.round(r(x - 0.14*u, tip - 0.94*u, 0.28*u, 0.23*u), 0.04*u, 0xe1e0dc);
         let body = r(x - 0.29*u, tip - 0.72*u, 0.58*u, 0.72*u);
-        d.shade(body, 0.045*u, |v, _| mix(0xb9bec4, 0xf2f3f4,
-            (1. - (v-0.44).abs()*1.6).clamp(0.,1.)));
+        d.shade(body, 0.045*u, |v, _| mix(0xbfbeb9, 0xf1f0ec,
+            (1. - (v-0.44).abs()*1.45).clamp(0.,1.)));
         if !self.device_connected {
             // 8.4 mm USB-C shell relative to an approximately 12 mm
             // moulded housing; the exposed metal stays outside the case.

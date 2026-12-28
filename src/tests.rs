@@ -1469,3 +1469,31 @@ fn full_length_coil_fits_above_the_keyboard_at_supported_window_sizes() {
         assert_ne!(surface.pixels()[y*w as usize+x] & 0xffffff, app.palette().bg);
     }
 }
+
+#[test]
+#[ignore = "Synthetic visual QA on a Windows runner; no hardware access"]
+fn coil_visual_qa_frames() -> std::io::Result<()> {
+    use std::io::Write;
+    let path = std::env::temp_dir().join("delta-coil-qa");
+    std::fs::create_dir_all(&path)?;
+    let (w,h) = (1366,700);
+    for (name,connected,light) in [("connected",true,false),("disconnected",false,false),("light",true,true)] {
+        let mut a = App::new(0);
+        a.page = 2;
+        a.device_connected = connected;
+        a.presence_seen = Some(connected);
+        if connected { a.original = Some(a.profile.clone()); }
+        a.appearance.light = light;
+        let mut out = Surface::new(w,h);
+        a.render(&mut out);
+        let mut file = std::fs::File::create(path.join(format!("{name}.bmp")))?;
+        let n = (w*h*4) as u32;
+        file.write_all(b"BM")?;
+        for field in [54+n,0,54,40,w as u32,(-h) as u32,0x200001,0,n,0,0,0,0] {
+            file.write_all(&field.to_le_bytes())?;
+        }
+        let data = out.pixels();
+        file.write_all(unsafe { std::slice::from_raw_parts(data.as_ptr() as *const u8,n as usize) })?;
+    }
+    Ok(())
+}
