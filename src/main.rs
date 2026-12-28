@@ -171,11 +171,11 @@ impl Window {
                 && self.app.board_bounds.w > 0.
             {
                 let b = self.app.board_bounds;
-                let top = b.w / 19.44 * 0.9;
+                let top = b.w / 19.44 * 1.65;
                 if let Some((mut snapshot, bounds)) = Surface::capture(&self.base, r(b.x, b.y - top, b.w, b.h + top)) {
                     let old_bg = crate::theme::Appearance::from_dword(old.appearance).palette().bg;
-                    let cable_left = b.x + b.w * 0.54;
-                    let cable_right = b.x + b.w * 0.88;
+                    let cable_left = b.x + b.w * 0.43;
+                    let cable_right = b.x + b.w * 0.80;
                     // Exclude the unrelated page heading from the departing keyboard crop.
                     let strip_h = b.y - bounds.y;
                     snapshot.fill(r(0., 0., cable_left - bounds.x, strip_h), old_bg);

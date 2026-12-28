@@ -1,12 +1,6 @@
 use crate::win::*;
 use std::collections::HashMap;
 pub type Color = u32;
-pub const WHITE: Color = 0xf6f6f9;
-pub const BLUE: Color = 0x4959f2;
-pub const PANEL: Color = 0x171717;
-pub const BG: Color = 0x242424;
-pub const DIM: Color = 0x93959e;
-pub const BTN: Color = 0x5d5d5e;
 #[derive(Default, Debug, Clone, Copy, PartialEq)]
 pub struct R {
     pub x: f32,

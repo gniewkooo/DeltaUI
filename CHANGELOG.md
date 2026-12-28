@@ -2,7 +2,7 @@
 
 ## 1.0.1 — security-hardening candidate (unreleased)
 
-- Show a braided coiled cable on the keyboard preview; it visibly detaches and RGB goes dark when the keyboard is unplugged. Hardware controls are locked until a validated read; unsaved drafts are preserved.
+- Show a white braided coiled cable, matching the original USB-C lead, on the keyboard preview; it visibly detaches and RGB goes dark when the keyboard is unplugged. Hardware controls are locked until a validated read; unsaved drafts are preserved.
 
 ### Preview
 

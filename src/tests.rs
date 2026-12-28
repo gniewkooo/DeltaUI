@@ -1426,3 +1426,22 @@ fn unplug_locks_hardware_actions_but_preserves_drafts_and_local_appearance() {
     assert_eq!(app.profile.blocks, draft);
     assert_eq!(app.status, "Read to reconnect.");
 }
+
+#[test]
+fn white_coil_detaches_at_the_center_rear_socket_without_changing_the_board() {
+    let mut app = App::new(0);
+    app.device_connected = true;
+    app.page = 2;
+    let mut surface = Surface::new(1366, 700);
+    app.render(&mut surface);
+    let b = app.board_bounds;
+    let u = b.w / 19.44;
+    let x = (b.x + b.w * 0.465).round() as usize;
+    let y = (b.y - 0.10*u).round() as usize;
+    let pixel = surface.pixels()[y*1366+x] & 0xffffff;
+    assert_ne!(pixel, app.palette().bg);
+    app.observe_presence(false);
+    app.render(&mut surface);
+    assert_eq!(app.board_bounds, b);
+    assert_eq!(surface.pixels()[y*1366+x] & 0xffffff, app.palette().bg);
+}

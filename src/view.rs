@@ -412,37 +412,57 @@ impl App {
         d.text(b, &text, 16. * self.s, if self.device_connected { self.palette().text } else { self.palette().dim }, true, false);
         self.hit(b, Num(n), "Type a number");
     }
-    // The braided lead sits behind the rear edge. The loose USB-C plug
-    // remains visible when detached; the socket and case never move.
+    // White braided cable: USB-C plug, straight lead, closely packed
+    // horizontal turns, and a short lead curving upwards at the far end.
+    // The reference cable's long vertical legs are compacted to fit the UI.
     fn coil_cable(&self, d: &mut Surface, b: R) {
         let u = b.w / 19.44;
         if u < 5. { return; }
-        let x = b.x + b.w * 0.58;
-        let y = b.y - 0.37 * u;
+        let x = b.x + b.w * 0.465;
+        let y = b.y - 0.99 * u;
         let gap = if self.device_connected { 0. } else { 0.30 * u };
         let tip = b.y - gap;
-        let mid = y - gap;
-        let end = x + 5.0 * u;
-        let cord = 0x60666d;
-        let edge = 0x30363c;
-        let highlight = 0x929aa1;
-        // Straight strain relief, then ten tightly coiled turns.
-        d.line(x, tip - 0.23*u, x, mid, (0.13*u).max(1.), edge);
-        d.line(x, mid, x + 0.55*u, mid, (0.13*u).max(1.), cord);
-        let start = x + 0.55*u;
-        let len = 3.55*u;
-        let mut last = (start, mid);
-        for i in 1..=100 {
-            let t = i as f32 / 100.;
-            let phase = t * std::f32::consts::TAU * 10.;
-            let next = (start + len*t + (phase.cos()-1.)*0.10*u, mid + phase.sin()*0.12*u);
-            d.line(last.0, last.1, next.0, next.1, (0.14*u).max(1.), edge);
-            d.line(last.0, last.1 - 0.025*u, next.0, next.1 - 0.025*u, (0.06*u).max(1.), highlight);
-            last = next;
+        let edge = 0x92979c;
+        let braid = 0xd9dce0;
+        let light = 0xf2f3f4;
+        let turn_pitch = 0.19*u;
+        let start = x + 0.13*u;
+        let end = start + 30. * turn_pitch;
+        let cord = |d: &mut Surface, a: (f32,f32), b: (f32,f32)| {
+            d.line(a.0, a.1, b.0, b.1, (0.16*u).max(1.2), edge);
+            d.line(a.0, a.1, b.0, b.1, (0.115*u).max(0.9), braid);
+            d.line(a.0 - 0.02*u, a.1, b.0 - 0.02*u, b.1, (0.045*u).max(0.6), light);
+        };
+        // Fixed coil and tail; only the loose plug and its straight leg
+        // travel when disconnected, so the gap clearly reveals the socket.
+        cord(d, (x, tip - 0.30*u), (x, y + 0.12*u));
+        cord(d, (x, y + 0.12*u), (x + 0.06*u, y - 0.08*u));
+        cord(d, (x + 0.06*u, y - 0.08*u), (start, y - 0.13*u));
+        cord(d, (end, y + 0.12*u), (end + 0.15*u, y - 0.04*u));
+        cord(d, (end + 0.15*u, y - 0.04*u), (end + 0.20*u, y - 0.47*u));
+        // A shaded core under the individual slanted braided turns creates
+        // a continuous cylindrical coil rather than a thin sinusoid.
+        d.shade(r(start - 0.09*u, y - 0.25*u, end - start + 0.20*u, 0.50*u),
+            0.20*u, |_, v| mix(0xa6a9ad, 0xe7e9eb, (1. - (v - 0.31).abs()*1.7).clamp(0.,1.)));
+        for i in 0..31 {
+            let tx = start + i as f32 * turn_pitch;
+            let a = (tx + 0.055*u, y - 0.175*u);
+            let z = (tx - 0.055*u, y + 0.175*u);
+            d.line(a.0, a.1, z.0, z.1, (0.19*u).max(1.2), 0x9ca1a6);
+            d.line(a.0 - 0.018*u, a.1, z.0 - 0.018*u, z.1 - 0.01*u,
+                (0.145*u).max(0.9), braid);
+            d.line(a.0 - 0.042*u, a.1, z.0 - 0.042*u, z.1 - 0.02*u,
+                (0.055*u).max(0.6), light);
         }
-        d.line(last.0, last.1, end, mid, (0.13*u).max(1.), cord);
-        d.round(r(x - 0.12*u, tip - 0.29*u, 0.24*u, 0.22*u), 0.05*u, edge);
-        d.round(r(x - 0.085*u, tip - 0.08*u, 0.17*u, 0.08*u), 0.025*u, 0xb9c0c6);
+        // Strain relief and the off-white moulded connector. The silver
+        // USB-C tip is only exposed when the plug is unplugged.
+        d.round(r(x - 0.12*u, tip - 0.43*u, 0.24*u, 0.16*u), 0.04*u, 0xbfc4c9);
+        let body = r(x - 0.25*u, tip - 0.32*u, 0.50*u, 0.32*u);
+        d.shade(body, 0.045*u, |v, _| mix(0xb9bec4, 0xf2f3f4,
+            (1. - (v-0.44).abs()*1.6).clamp(0.,1.)));
+        if !self.device_connected {
+            d.round(r(x - 0.13*u, tip, 0.26*u, 0.11*u), 0.035*u, 0xb9c0c6);
+        }
     }
     fn board(&mut self, d: &mut Surface, b: R, mini: bool, frame: Option<crate::lighting::Frame>, record_hits: bool) {
         if mini {
@@ -456,7 +476,7 @@ impl App {
             mix(0xd7dce1, 0xe1e6eb, (0.28 - e) * 2.5)
         });
         if record_hits { self.coil_cable(d, b); }
-        let socket = b.x + b.w * 0.58;
+        let socket = b.x + b.w * 0.465;
         d.round(r(socket - 0.15*unit, b.y + 0.015*unit, 0.30*unit, 0.075*unit), 0.03*unit, 0x30363c);
         let cfg = &self.profile.blocks[0];
         let effect = (cfg[9] as usize).min(EFFECTS.len() - 1);
