@@ -479,18 +479,20 @@ impl App {
         let bg = if mini { self.palette().side } else { self.palette().bg };
         // One soft shadow below the dense coil, then the continuous braided
         // lead. The first turn blends into its straight vertical segment.
-        let shadow_a = point(0., 0.11*u);
-        let shadow_z = point(length, 0.11*u);
-        d.line(shadow_a.0, shadow_a.1, shadow_z.0, shadow_z.1, 0.98*u,
-            mix(bg, 0x151515, 0.14));
+        let shadow_a = point(0.39*u, 0.10*u);
+        let shadow_z = point(length-0.39*u, 0.10*u);
+        d.line(shadow_a.0, shadow_a.1, shadow_z.0, shadow_z.1, 0.88*u,
+            mix(bg, 0x151515, 0.12));
         braided_tube(d, (x, tip-0.92*u), (x, y+0.29*u), 0.205*u, false);
         braided_tube(d, (x, y+0.29*u), (x+0.035*u, y-0.12*u), 0.205*u, false);
         braided_tube(d, (x+0.035*u, y-0.12*u), point(0.,-0.32*u), 0.205*u, false);
         // Tight overlapping rounded turns reproduce the photographed white
         // coil, including its cylindrical cross-section and woven surface.
-        let core_a = point(0.,0.);
-        let core_z = point(length,0.);
-        d.line(core_a.0, core_a.1, core_z.0, core_z.1, 0.88*u, 0xb7b6b0);
+        // Recess the supporting shading inside the turns, never show solid
+        // end caps: a real coil ends with the braided strand itself.
+        let core_a = point(0.39*u,0.);
+        let core_z = point(length-0.39*u,0.);
+        d.line(core_a.0, core_a.1, core_z.0, core_z.1, 0.75*u, 0xb7b6b0);
         for i in 0..32 {
             let tx = i as f32 * turn_pitch;
             braided_tube(d, point(tx+0.075*u,-0.36*u),
@@ -498,9 +500,11 @@ impl App {
         }
         // Like the real cable, the last turn bends upwards. Its far end
         // becomes transparent rather than turning into a hard visible cut.
-        let tail = point(length+0.17*u,0.11*u);
-        braided_tube(d, point(length,0.29*u), tail, 0.205*u, false);
-        braided_tube(d, tail, point(length+0.27*u,-0.59*u), 0.205*u, true);
+        let lower_tail = point(length+0.17*u,0.22*u);
+        let upper_tail = point(length+0.26*u,-0.07*u);
+        braided_tube(d, point(length-0.04*u,0.33*u), lower_tail, 0.205*u, false);
+        braided_tube(d, lower_tail, upper_tail, 0.205*u, false);
+        braided_tube(d, upper_tail, point(length+0.30*u,-0.75*u), 0.205*u, true);
         // Strain relief and the off-white moulded connector. The silver
         // USB-C tip is only exposed when the plug is unplugged.
         d.round(r(x - 0.14*u, tip - 0.94*u, 0.28*u, 0.23*u), 0.04*u, 0xe1e0dc);
