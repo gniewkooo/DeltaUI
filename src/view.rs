@@ -415,7 +415,7 @@ impl App {
     // White braided cable: USB-C plug, straight lead, closely packed
     // horizontal turns, and a short lead curving upwards at the far end.
     // The reference cable's long vertical legs are compacted to fit the UI.
-    fn coil_cable(&self, d: &mut Surface, b: R) {
+    fn coil_cable(&self, d: &mut Surface, b: R, mini: bool) {
         let u = b.w / 19.44;
         if u < 5. { return; }
         let x = b.x + b.w * 0.465;
@@ -427,31 +427,53 @@ impl App {
         let light = 0xf2f3f4;
         let turn_pitch = 0.19*u;
         let start = x + 0.13*u;
-        let end = start + 30. * turn_pitch;
+        let length = 30. * turn_pitch;
+        // The upward lead is the reference axis. 91 degrees is almost
+        // horizontal, dipping by one degree to the right as in the photo.
+        // Rotate the full coil geometry, rather than stretching its turns.
+        let angle = 1_f32.to_radians();
+        let (sin, cos) = angle.sin_cos();
+        let point = |along: f32, normal: f32| {
+            (start + along*cos - normal*sin, y + along*sin + normal*cos)
+        };
+        let stroke = |d: &mut Surface, a: (f32,f32), b: (f32,f32), width: f32, color: Color| {
+            d.line(a.0, a.1, b.0, b.1, width, color);
+        };
         let cord = |d: &mut Surface, a: (f32,f32), b: (f32,f32)| {
-            d.line(a.0, a.1, b.0, b.1, (0.16*u).max(1.2), edge);
-            d.line(a.0, a.1, b.0, b.1, (0.115*u).max(0.9), braid);
-            d.line(a.0 - 0.02*u, a.1, b.0 - 0.02*u, b.1, (0.045*u).max(0.6), light);
+            stroke(d, a, b, (0.16*u).max(1.2), edge);
+            stroke(d, a, b, (0.115*u).max(0.9), braid);
+            stroke(d, (a.0 - 0.02*u,a.1), (b.0 - 0.02*u,b.1), (0.045*u).max(0.6), light);
         };
         // Fixed coil and tail; only the loose plug and its straight leg
         // travel when disconnected, so the gap clearly reveals the socket.
         cord(d, (x, tip - 0.30*u), (x, y + 0.12*u));
         cord(d, (x, y + 0.12*u), (x + 0.06*u, y - 0.08*u));
-        cord(d, (x + 0.06*u, y - 0.08*u), (start, y - 0.13*u));
-        cord(d, (end, y + 0.12*u), (end + 0.15*u, y - 0.04*u));
-        cord(d, (end + 0.15*u, y - 0.04*u), (end + 0.20*u, y - 0.47*u));
-        // A shaded core under the individual slanted braided turns creates
-        // a continuous cylindrical coil rather than a thin sinusoid.
-        d.shade(r(start - 0.09*u, y - 0.25*u, end - start + 0.20*u, 0.50*u),
-            0.20*u, |_, v| mix(0xa6a9ad, 0xe7e9eb, (1. - (v - 0.31).abs()*1.7).clamp(0.,1.)));
+        cord(d, (x + 0.06*u, y - 0.08*u), point(0., -0.13*u));
+        cord(d, point(length, 0.12*u), point(length + 0.15*u, -0.04*u));
+        // Fade the far end smoothly into the actual surrounding theme.
+        let bg = if mini { self.palette().side } else { self.palette().bg };
+        for i in 0..24 {
+            let t = i as f32 / 24.;
+            let q = (i+1) as f32 / 24.;
+            let opacity = 1. - t*t*(3.-2.*t);
+            let a = point(length + (0.15 + 0.05*t)*u, -(0.04 + 0.43*t)*u);
+            let z = point(length + (0.15 + 0.05*q)*u, -(0.04 + 0.43*q)*u);
+            stroke(d, a, z, (0.16*u).max(1.2), mix(bg, edge, opacity));
+            stroke(d, a, z, (0.115*u).max(0.9), mix(bg, braid, opacity));
+            stroke(d, (a.0 - 0.02*u,a.1), (z.0 - 0.02*u,z.1),
+                (0.045*u).max(0.6), mix(bg, light, opacity));
+        }
+        // Layered cylindrical core and individual braided turns, all using
+        // the rotated frame so they retain their original proportions.
+        stroke(d, point(0., 0.), point(length, 0.), 0.50*u, 0xa6a9ad);
+        stroke(d, point(0., -0.035*u), point(length, -0.035*u), 0.40*u, 0xe7e9eb);
         for i in 0..31 {
-            let tx = start + i as f32 * turn_pitch;
-            let a = (tx + 0.055*u, y - 0.175*u);
-            let z = (tx - 0.055*u, y + 0.175*u);
-            d.line(a.0, a.1, z.0, z.1, (0.19*u).max(1.2), 0x9ca1a6);
-            d.line(a.0 - 0.018*u, a.1, z.0 - 0.018*u, z.1 - 0.01*u,
+            let tx = i as f32 * turn_pitch;
+            stroke(d, point(tx + 0.055*u, -0.175*u), point(tx - 0.055*u, 0.175*u),
+                (0.19*u).max(1.2), 0x9ca1a6);
+            stroke(d, point(tx + 0.037*u, -0.175*u), point(tx - 0.073*u, 0.165*u),
                 (0.145*u).max(0.9), braid);
-            d.line(a.0 - 0.042*u, a.1, z.0 - 0.042*u, z.1 - 0.02*u,
+            stroke(d, point(tx + 0.013*u, -0.175*u), point(tx - 0.097*u, 0.155*u),
                 (0.055*u).max(0.6), light);
         }
         // Strain relief and the off-white moulded connector. The silver
@@ -475,7 +497,7 @@ impl App {
             let e = (x.min(1. - x) * 19.44).min(y.min(1. - y) * 7.48);
             mix(0xd7dce1, 0xe1e6eb, (0.28 - e) * 2.5)
         });
-        if record_hits { self.coil_cable(d, b); }
+        if record_hits { self.coil_cable(d, b, mini); }
         let socket = b.x + b.w * 0.465;
         d.round(r(socket - 0.15*unit, b.y + 0.015*unit, 0.30*unit, 0.075*unit), 0.03*unit, 0x30363c);
         let cfg = &self.profile.blocks[0];
