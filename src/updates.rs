@@ -2,8 +2,8 @@ use crate::win::{wide, PostMessageW, H};
 use std::ptr::{null, null_mut};
 
 const HOST: &str = "github.com";
-const LATEST_PATH: &str = "/gniewkooo/dark-project-delta/releases/latest";
-const TAG_URL: &str = "https://github.com/gniewkooo/dark-project-delta/releases/tag/v";
+const LATEST_PATH: &str = "/gniewkooo/DeltaUI/releases/latest";
+const TAG_URL: &str = "https://github.com/gniewkooo/DeltaUI/releases/tag/v";
 pub const AVAILABLE_MESSAGE: u32 = 0x8002;
 
 #[link(name = "winhttp")]

@@ -82,7 +82,7 @@ aplikacja pozostaje dostępna do konfiguracji klawiatury.
 
 ## Instalator Windows
 
-Instalator Windows x64 będzie dostępny na [stronie wydań projektu](../../releases) po publikacji pierwszego wydania. Po wykryciu
+Instalator Windows x64 jest dostępny na [stronie wydań projektu](../../releases). Po wykryciu
 istniejącej instalacji proponuje naprawę, odinstalowanie lub reinstalację. Domyślnie
 zachowuje eksporty `.delta` w katalogu programu.
 
