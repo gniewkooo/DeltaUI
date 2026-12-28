@@ -1,0 +1,49 @@
+name: Powiadomienia e-mail o zgłoszeniach
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Wyślij powiadomienie przez Gmail
+        env:
+          GMAIL_APP_PASSWORD: ${{ secrets.ISSUE_MAIL_APP_PASSWORD }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import smtplib
+          import ssl
+          from email.message import EmailMessage
+          from pathlib import Path
+
+          address = "deltaui.support@gmail.com"
+          password = os.environ.get("GMAIL_APP_PASSWORD", "").replace(" ", "")
+          if not password:
+              raise SystemExit("Ustaw sekret ISSUE_MAIL_APP_PASSWORD w ustawieniach GitHub Actions.")
+
+          event = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_text(encoding="utf-8"))
+          issue = event["issue"]
+
+          message = EmailMessage()
+          message["From"] = address
+          message["To"] = address
+          message["Subject"] = f'DeltaUI — nowe zgłoszenie #{issue["number"]}'
+          message.set_content(
+              f'Tytuł: {issue["title"]}\n'
+              f'Autor: {issue["user"]["login"]}\n\n'
+              f'{issue["html_url"]}\n'
+          )
+
+          with smtplib.SMTP_SSL(
+              "smtp.gmail.com", 465, context=ssl.create_default_context(), timeout=20
+          ) as smtp:
+              smtp.login(address, password)
+              smtp.send_message(message)
+          PY
