@@ -19,4 +19,4 @@
 - Skrócone etykiety rozwijają się po najechaniu bez zmiany układu. Nawigacja Tab przechodzi przez każdą dostępną akcję raz w cyklu.
 - Wciśnięty keycap jest szary i obniżony o około 10% wysokości. Obszar interakcji pozostaje w miejscu.
 - Dynamiczny podgląd oświetlenia reaguje na tryb, szybkość i jasność. Menu oraz inspektory respektują systemowe ograniczenie animacji Windows.
-- Duży podgląd i miniatura Delty 87 pokazują czerwony Esc, dwukolorowe klawisze, oznaczenia spacji i Fn oraz światło w szczelinach. Poprawiono też oplot białego przewodu i wygląd wtyczki. Pierwsza paleta demonstracyjna działa do chwili odczytania profilu z klawiatury.
+- Duży podgląd i miniatura Delty 87 pokazują czerwony Esc, dwukolorowe klawisze, oznaczenia spacji i Fn oraz światło w szczelinach. W obu widokach biały przewód ma 21 zwojów, widoczny oplot i wtyczkę nad F7. Pierwsza paleta demonstracyjna działa do chwili odczytania profilu z klawiatury.

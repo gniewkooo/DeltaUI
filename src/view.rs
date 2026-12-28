@@ -1,6 +1,7 @@
 use crate::i18n::{message, tr};
 use crate::{draw::*, matrix::*, model::*, win::GetKeyState};
 use Act::*;
+mod cable;
 mod keycaps;
 const ICONS: [&str; 6] = ["", "cube", "sun", "macro", "snap", "settings"];
 const ASSIGN: [&str; 8] = [
@@ -16,95 +17,6 @@ const TIPS: [&str; 8] = [
     "Functions",
     "Disable key",
 ];
-// Dimensions traced in the wide reference photo, in pixels per key pitch.
-const PHOTO_PITCH: f32 = 64.;
-const CABLE_HEIGHT: f32 = 306.;
-const FADE: f32 = 40.;
-const CABLE_WHITE: Color = 0xf6f6f4;
-
-fn draw_coil(d: &mut Surface, board: R) {
-    let unit = board.w / 19.44;
-    let scale = unit / PHOTO_PITCH;
-    if scale <= 0. {
-        return;
-    }
-    // Port is a quarter pitch to the right of F7's center.
-    let port = board.x + (0.62 + 8.5 + 0.75) * unit;
-    let (w, h) = (d.w, d.h);
-    // Back of the winding fills gaps between front turns.
-    d.round(r(port, board.y - 298. * scale, 430. * scale, 52. * scale),
-            12. * scale, 0x868993);
-    let pixels = d.pixels();
-    let top = board.y - CABLE_HEIGHT * scale;
-    let mut strand = |left: f32, right: f32, low: f32, high: f32, turn: Option<i32>| {
-        let start = (port + left * scale).floor().max(0.) as i32;
-        let end = (port + right * scale).ceil().min(w as f32) as i32;
-        let first = (board.y - high * scale).floor().max(0.) as i32;
-        let last = (board.y - low * scale).ceil().min(h as f32) as i32;
-        for row in first..last {
-            let py = row as f32 + 0.5;
-            let y = (board.y - py) / scale;
-            let t = ((y - 272.) / 23.).clamp(-1., 1.);
-            let (axis, cap, fade) = match turn {
-                Some(i) => {
-                    let bend = (i as f32 * 0.45).cos() * 1.4;
-                    let center = 1. + 13.42 * i as f32 + 4.3 * t + bend;
-                    (center, (y - 272.).abs() - 23., 1.)
-                }
-                None if left < 0. => {
-                    let drift = -4.5 * (y / 240.).min(1.);
-                    (drift + 10. * t.max(0.).powi(2), y - 295., 1.)
-                }
-                None => {
-                    let f = (1. + (py - top) / FADE).clamp(0., 1.);
-                    (433. - 6. * t.min(0.).powi(2) - 0.04 * (y - 306.).max(0.),
-                     249. - y, f * f * (3. - 2. * f))
-                }
-            };
-            for col in start..end {
-                let x = (col as f32 + 0.5 - port) / scale - axis;
-                let radius = 7.3;
-                let dist = (x * x + cap.max(0.).powi(2)).sqrt();
-                let coverage = ((radius - dist) * scale + 0.5).clamp(0., 1.);
-                if coverage == 0. {
-                    continue;
-                }
-                let normal = (1. - (dist / radius).powi(2)).max(0.).sqrt();
-                // Two crossing fibres. Reduce the texture below its sampling
-                // limit to avoid stripes in compact windows.
-                let weave = ((y + x) * 0.94).sin() * ((y - x) * 0.94).cos();
-                let fibre = weave * ((scale - 0.26) * 0.20).clamp(0., 0.105);
-                let shade = if turn.is_some() { 0.10 * t } else { 0. };
-                let light = 0.04 + 0.86 * normal - 0.17 * x / radius + shade + fibre;
-                let color = mix(0x9297a1, CABLE_WHITE, light);
-                let p = &mut pixels[(row * w + col) as usize];
-                *p = mix(*p, color, coverage * fade);
-            }
-        }
-    };
-    for i in (0..32).rev() {
-        let x = 1. + 13.42 * i as f32;
-        strand(x - 15., x + 15., 239., 305., Some(i));
-    }
-    strand(-16., 16., 50., 305., None);
-    strand(409., 445., 239., CABLE_HEIGHT + FADE / scale, None);
-
-    let plug = |width: f32, height: f32, offset: f32| {
-        r(port - width * scale / 2., board.y - (height + offset) * scale,
-          width * scale, height * scale)
-    };
-    d.shade(plug(20., 19., 43.), 3. * scale, |x, y| {
-        let rib = 0.07 * (y * 5. * std::f32::consts::TAU).cos();
-        mix(0xa5abb3, CABLE_WHITE, 0.98 - (x - 0.4).abs() * 1.5 - y * 0.24 + rib)
-    });
-    let mut housing = plug(36., 51., -4.);
-    housing.h = board.y.round() - housing.y;
-    d.shade(housing, 4. * scale, |x, y| {
-        let bevel = (x.min(1. - x).min(y) * 12.).min(1.);
-        let seam = ((y - 0.91) * 12.).max(0.);
-        mix(0xa3aab3, CABLE_WHITE, 0.29 + bevel * 0.74 - x * 0.20 - y * 0.06 - seam * 0.32)
-    });
-}
 
 fn symbol(d: &mut Surface, b: R, name: &str, c: Color) {
     let s = b.w / 24.;
@@ -736,13 +648,15 @@ impl App {
                     false,
                     false,
                 );
-                let mw = sw;
+                let mw = (sw * 0.75).min(310. * s);
+                let cable_top = head + 54. * s;
                 let mini = r(
-                    x,
-                    head + 60. * s,
+                    main + (side - mw) / 2.,
+                    cable_top + cable::HEIGHT * mw / 19.44,
                     mw,
                     mw * 7.48 / 19.44,
                 );
+                cable::draw(d, mini, mw / 19.44, cable_top);
                 self.mini_board = mini;
                 self.board(d, mini, true, false);
                 let y = (mini.bottom() + 52. * s).min(h - 166. * s);
@@ -843,25 +757,22 @@ impl App {
                 } else {
                     0.792 - 0.132 * wide
                 };
-                // Fit the whole cable above the case. Keep the title and
-                // the lighting shortcut clear on either side of the coil.
-                let available = panel.y - top - 16. * s - FADE;
-                let unit = (width * width_fraction * 0.96 / 19.44)
-                    .min(available / (7.48 + CABLE_HEIGHT / PHOTO_PITCH))
+                // Reserve the photographed coil height in key pitches.
+                // Keep both the winding and plug in the static background.
+                let available = panel.y - top;
+                let unit = (width * width_fraction / 19.44)
+                    .min((available - 20. * s) / (7.48 + cable::HEIGHT))
                     .max(1.);
-                let bw = 19.44 * unit;
-                let bh = 7.48 * unit;
-                let spare = (available - bh - CABLE_HEIGHT * unit / PHOTO_PITCH).max(0.);
-                let x = (main - bw) / 2. + width * 0.1 * wide;
-                let max_x = right - 60. * s - 16.85 * unit;
+                let bw = unit * 19.44;
+                let bh = unit * 7.48;
+                let margin = (available - bh - unit * cable::HEIGHT) / 2.;
                 self.board_bounds = r(
-                    x.min(max_x).max(left),
-                    panel.y - 10. * s - spare * 0.5 - bh,
+                    (main - bw) / 2. + width * 0.1 * wide,
+                    panel.y - margin - bh,
                     bw,
                     bh,
                 );
-                // The cable stays in the cached background during RGB animation.
-                draw_coil(d, self.board_bounds);
+                cable::draw(d, self.board_bounds, unit, top);
                 self.board(d, self.board_bounds, false, true);
                 match self.page {
                     1 => self.assignment(d, panel, title),
@@ -1777,15 +1688,33 @@ impl App {
 }
 
 #[test]
-fn coil_fades_above_the_last_turn() {
-    let mut surface = Surface::new(1024, 420);
-    surface.fill(r(0., 0., 1024., 420.), 0);
-    // Half the reference pitch, with the socket at x = 340.
-    draw_coil(&mut surface, r(340. - 9.87 * 32., 300., 19.44 * 32., 7.48 * 32.));
-    let pixels = surface.pixels();
-    let level = |y: usize| pixels[y * 1024 + 556] & 255;
-    assert_eq!(level(106), 0);
-    assert!(level(110) < level(127) && level(127) < level(147));
-    assert_ne!(pixels[295 * 1024 + 340], 0);
-    assert_ne!(pixels[164 * 1024 + 440], 0);
+fn coil_in_both_previews_meets_the_case_and_survives_rgb_redraws() {
+    let mut app = App::new(0);
+    app.edit("effect 0 0\nspeed 0 2\nmulti 0 8".into());
+    app.reduced = false;
+    for (w, h) in [(744, 551), (1366, 700), (1920, 960)] {
+        let mut d = Surface::new(w, h);
+        app.rgb_phase = Some(0.);
+        app.render(&mut d);
+        let before = d.pixels().to_vec();
+        app.rgb_phase = Some(1.);
+        app.render_rgb_frame(&mut d);
+        let after = d.pixels();
+        for board in [app.board_bounds, app.mini_board] {
+            if board.w == 0. {
+                continue;
+            }
+            let pitch = board.w / 19.44;
+            let port = board.x + 9.86 * pitch;
+            let y = board.y.round() as usize;
+            let last = (y - 1) * w as usize + port as usize;
+            assert!(before[last] & 255 > 130, "plug must touch case at {w}x{h}");
+            let first = (board.y - cable::HEIGHT * pitch).round() as usize;
+            for row in first..y {
+                let left = row * w as usize + board.x.round() as usize;
+                let right = left + board.w.floor() as usize;
+                assert_eq!(&after[left..right], &before[left..right]);
+            }
+        }
+    }
 }
