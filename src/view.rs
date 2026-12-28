@@ -419,8 +419,8 @@ impl App {
         let u = b.w / 19.44;
         if u < 5. { return; }
         let x = b.x + b.w * 0.465;
-        let y = b.y - 0.99 * u;
-        let gap = if self.device_connected { 0. } else { 0.30 * u };
+        let y = b.y - 1.10 * u;
+        let gap = if self.device_connected { 0. } else { 0.36 * u };
         let tip = b.y - gap;
         let edge = 0x92979c;
         let braid = 0xd9dce0;
@@ -446,7 +446,7 @@ impl App {
         };
         // Fixed coil and tail; only the loose plug and its straight leg
         // travel when disconnected, so the gap clearly reveals the socket.
-        cord(d, (x, tip - 0.30*u), (x, y + 0.12*u));
+        cord(d, (x, tip - 0.53*u), (x, y + 0.12*u));
         cord(d, (x, y + 0.12*u), (x + 0.06*u, y - 0.08*u));
         cord(d, (x + 0.06*u, y - 0.08*u), point(0., -0.13*u));
         cord(d, point(length, 0.12*u), point(length + 0.15*u, -0.04*u));
@@ -478,12 +478,15 @@ impl App {
         }
         // Strain relief and the off-white moulded connector. The silver
         // USB-C tip is only exposed when the plug is unplugged.
-        d.round(r(x - 0.12*u, tip - 0.43*u, 0.24*u, 0.16*u), 0.04*u, 0xbfc4c9);
-        let body = r(x - 0.25*u, tip - 0.32*u, 0.50*u, 0.32*u);
+        d.round(r(x - 0.10*u, tip - 0.66*u, 0.20*u, 0.16*u), 0.04*u, 0xbfc4c9);
+        let body = r(x - 0.235*u, tip - 0.53*u, 0.47*u, 0.53*u);
         d.shade(body, 0.045*u, |v, _| mix(0xb9bec4, 0xf2f3f4,
             (1. - (v-0.44).abs()*1.6).clamp(0.,1.)));
         if !self.device_connected {
-            d.round(r(x - 0.13*u, tip, 0.26*u, 0.11*u), 0.035*u, 0xb9c0c6);
+            // 8.4 mm USB-C shell relative to an approximately 12 mm
+            // moulded housing; the exposed metal stays outside the case.
+            d.shade(r(x - 0.17*u, tip, 0.34*u, 0.23*u), 0.045*u,
+                |v, _| mix(0x929aa2, 0xe7eaed, (1. - (v-0.42).abs()*1.7).clamp(0.,1.)));
         }
     }
     fn board(&mut self, d: &mut Surface, b: R, mini: bool, frame: Option<crate::lighting::Frame>, record_hits: bool) {
@@ -498,8 +501,6 @@ impl App {
             mix(0xd7dce1, 0xe1e6eb, (0.28 - e) * 2.5)
         });
         if record_hits { self.coil_cable(d, b, mini); }
-        let socket = b.x + b.w * 0.465;
-        d.round(r(socket - 0.15*unit, b.y + 0.015*unit, 0.30*unit, 0.075*unit), 0.03*unit, 0x30363c);
         let cfg = &self.profile.blocks[0];
         let effect = (cfg[9] as usize).min(EFFECTS.len() - 1);
         let brightness = if self.device_connected { self.brightness_percent[effect] as f32 / 100. } else { 0. };

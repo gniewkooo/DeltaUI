@@ -1444,4 +1444,7 @@ fn white_coil_detaches_at_the_center_rear_socket_without_changing_the_board() {
     app.render(&mut surface);
     assert_eq!(app.board_bounds, b);
     assert_eq!(surface.pixels()[y*1366+x] & 0xffffff, app.palette().bg);
+    // The exposed metal is proportional and stops before the unmodified case.
+    let metal_y = (b.y - 0.245*u).round() as usize;
+    assert_ne!(surface.pixels()[metal_y*1366+x] & 0xffffff, app.palette().bg);
 }
