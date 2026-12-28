@@ -10,19 +10,32 @@ mod matrix;
 mod model;
 mod protocol;
 mod settings;
+mod theme;
 #[cfg(test)]
 mod tests;
+mod updates;
 mod view;
 mod win;
 use draw::*;
 use model::*;
 use std::{cell::RefCell, ptr::null};
 use win::*;
+use std::time::Instant;
+
+const FRAME_TIMER: usize = 2;
+const RGB_TIMER: usize = 3;
+const INSPECTOR_SECONDS: f32 = 0.140;
 
 struct Window {
     app: App,
     base: Surface,
     overlay: Surface,
+    view: Option<(usize, usize, usize)>,
+    reveal: Option<Instant>,
+    rgb_start: Instant,
+    rgb_effect: usize,
+    rgb_frame: bool,
+    pointer: Option<(f32, f32)>,
 }
 impl Window {
     fn new(h: H) -> Self {
@@ -30,23 +43,79 @@ impl Window {
             app: App::new(h),
             base: Surface::new(1, 1),
             overlay: Surface::new(1, 1),
+            view: None,
+            reveal: None,
+            rgb_start: Instant::now(),
+            rgb_effect: usize::MAX,
+            rgb_frame: false,
+            pointer: None,
         }
     }
+    fn overflow_at(&self, pointer: Option<(f32, f32)>) -> Option<&OverflowText> {
+        let (x, y) = pointer?;
+        let labels = if let Some(p) = &self.app.popup {
+            if !p.bounds.has(x, y) || p.closing {
+                return None;
+            }
+            &self.overlay.overflow
+        } else {
+            &self.base.overflow
+        };
+        labels.iter().rev().find(|label| label.anchor.has(x, y))
+    }
+
+    fn rgb_running(&self) -> bool {
+        let a = &self.app;
+        a.rgb_animates() && a.popup.is_none() && a.tip.is_none()
+            && a.drag.is_none() && a.selection_drag.is_none()
+            && (a.board_bounds.w > 0. || a.mini_board.w > 0.)
+    }
+
     fn paint(&mut self, dc: H, area: Rect, w: i32, h: i32) {
         if w <= 0 || h <= 0 {
             return;
         }
+        let rgb_frame = std::mem::take(&mut self.rgb_frame) && self.rgb_running();
         let a = &mut self.app;
         if (self.base.w, self.base.h) != (w, h) {
+            self.view = None;
+            self.reveal = None;
             self.base = Surface::new(w, h);
             self.overlay = Surface::new(w, h);
             a.dirty = true;
             a.popup = None;
             a.tip = None;
         }
+        self.overlay.overflow.clear();
         if a.dirty {
-            a.render(&mut self.base)
+            let effect = a.profile.blocks[0][9] as usize;
+            if self.rgb_effect != effect {
+                self.rgb_start = Instant::now();
+                self.rgb_effect = effect;
+            }
+            a.rgb_phase = Some(self.rgb_start.elapsed().as_secs_f32());
+            let next = (a.page, a.tab, a.area);
+            let changed = self.view.is_some_and(|last| last != next);
+            self.view = Some(next);
+            a.render(&mut self.base);
+            if changed {
+                self.reveal = Some(Instant::now());
+            }
+        } else if rgb_frame {
+            a.rgb_phase = Some(self.rgb_start.elapsed().as_secs_f32());
+            a.render_rgb_frame(&mut self.base);
         }
+        if self.reveal.is_some() && a.popup.is_some() && a.window != 0 {
+            // A selector can invalidate just the menu while a reveal is active.
+            unsafe { InvalidateRect(a.window, &a.inspector.px(), 0); }
+        }
+        if a.reduced || a.popup.is_some() || a.drag.is_some() || a.selection_drag.is_some()
+            || a.pending.is_some() || a.recording.is_some()
+        {
+            self.reveal = None;
+        }
+        let ui = self.base.ui;
+        self.overlay.ui = ui;
         let mut source = self.base.dc;
         if let Some(p) = a.popup.as_mut() {
             let t = p.amount();
@@ -78,7 +147,7 @@ impl Window {
                     height,
                 );
                 if height > 2. {
-                    d.frame(clip, 5. * a.s, 1.6 * a.s, 0x737373, 0x272727);
+                    d.frame(clip, CARD * a.s, 1., ui.control_edge, ui.panel);
                     let row = bounds.h / p.rows as f32;
                     for j in 0..p.rows {
                         let i = p.top + j;
@@ -88,20 +157,21 @@ impl Window {
                         if end <= top {
                             continue;
                         }
-                        let line = r(bounds.x + 2., top, bounds.w - 4., end - top);
+                        let gap = UNIT * a.s;
+                        let line = r(bounds.x + gap, top, bounds.w - 2. * gap, end - top);
                         if p.hover == i || p.selected == i {
                             d.round(
                                 line,
-                                2. * a.s,
-                                if p.hover == i { 0x8eafff } else { 0x45527e },
+                                CONTROL * a.s,
+                                if p.hover == i { ui.accent } else { mix(ui.panel, ui.accent, 0.21) },
                             )
                         }
-                        if line.h > row * 0.68 {
+                        if line.h >= row - 4. {
                             d.text(
-                                r(line.x + 8. * a.s, line.y, line.w - 14. * a.s, line.h),
+                                r(line.x + 8. * a.s, y, line.w - 14. * a.s, row),
                                 &p.items[i],
                                 15.7 * a.s,
-                                WHITE,
+                                if p.hover == i { ui.on_accent } else { ui.text },
                                 false,
                                 true,
                             )
@@ -113,12 +183,46 @@ impl Window {
                         let end =
                             (bounds.y + (p.top + p.rows) as f32 * step).min(clip.bottom() - 2.);
                         if end > start {
-                            d.round(r(bounds.right() - 6., start, 3., end - start), 1., 0xbababa)
+                            d.round(r(bounds.right() - 6., start, 3., end - start), 1., ui.dim)
                         }
                     }
                 }
                 source = d.dc;
             }
+        }
+        // Animate a cached inspector only. Hit regions and USB status are final
+        // from the first paint, even if an intermediate frame is skipped.
+        if let Some(start) = self.reveal {
+            let t = start.elapsed().as_secs_f32() / INSPECTOR_SECONDS;
+            if t >= 1. {
+                self.reveal = None;
+            } else {
+                let b = a.inspector.px();
+                let (x, y) = (b.left, b.top);
+                let (width, height) = (b.right - x, b.bottom - y);
+                let alpha = (205. + 50. * settle(t)).round() as u32;
+                self.overlay.copy(&self.base, r(area.left as f32, area.top as f32,
+                    (area.right - area.left) as f32, (area.bottom - area.top) as f32));
+                self.overlay.fill(a.inspector, ui.bg);
+                if unsafe {
+                    GdiAlphaBlend(self.overlay.dc, x, y, width, height, self.base.dc,
+                        x, y, width, height, alpha << 16)
+                } != 0 {
+                    source = self.overlay.dc;
+                }
+            }
+        }
+        let scale = a.s;
+        let show_label = self.app.drag.is_none() && self.app.selection_drag.is_none();
+        if let Some(label) = show_label.then(|| self.overflow_at(self.pointer)).flatten().cloned() {
+            if source == self.base.dc {
+                self.overlay.copy(&self.base, r(
+                    area.left as f32, area.top as f32,
+                    (area.right - area.left) as f32, (area.bottom - area.top) as f32,
+                ));
+            }
+            self.overlay.expanded_text(&label, scale);
+            source = self.overlay.dc;
         }
         unsafe {
             BitBlt(
@@ -183,8 +287,28 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
         let Some(window) = state.as_mut() else {
             return DefWindowProcW(h, msg, w, l);
         };
-        let a = &mut window.app;
         let (x, y) = (l as i16 as f32, (l >> 16) as i16 as f32);
+        if msg == 0x200 {
+            let pointer = Some((x, y));
+            let changed = window.overflow_at(window.pointer) != window.overflow_at(pointer);
+            if window.pointer.is_none() {
+                TrackMouseEvent(&mut MouseTracking {
+                    size: std::mem::size_of::<MouseTracking>() as u32,
+                    flags: 2, // TME_LEAVE
+                    window: h,
+                    timeout: 0,
+                });
+            }
+            window.pointer = pointer;
+            if changed {
+                InvalidateRect(h, null(), 0);
+            }
+        }
+        if matches!(msg, 0x8 | 0x201 | 0x20a | 0x100 | 0x104) && window.overflow_at(window.pointer).is_some() {
+            window.pointer = None;
+            InvalidateRect(h, null(), 0);
+        }
+        let a = &mut window.app;
         match msg {
             15 => {
                 let mut paint: Paint = std::mem::zeroed();
@@ -193,14 +317,56 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 GetClientRect(h, &mut b);
                 window.paint(dc, paint.area, b.right, b.bottom);
                 EndPaint(h, &paint);
+                // WM_TIMER has lower priority than input and posted worker results.
+                if window.reveal.is_some() || window.app.popup.as_ref().is_some_and(Popup::animated) {
+                    SetTimer(h, FRAME_TIMER, 16, 0);
+                }
+                if window.rgb_running() && IsIconic(h) == 0 {
+                    SetTimer(h, RGB_TIMER, 33, 0);
+                }
                 return 0;
             }
+            0x113 if w == RGB_TIMER => {
+                KillTimer(h, RGB_TIMER);
+                if window.rgb_running() && IsIconic(h) == 0 {
+                    window.rgb_frame = true;
+                    for bounds in [window.app.board_bounds, window.app.mini_board] {
+                        if bounds.w > 0. {
+                            InvalidateRect(h, &bounds.px(), 0);
+                        }
+                    }
+                }
+                return 0;
+            }
+            0x113 if w == FRAME_TIMER => {
+                KillTimer(h, FRAME_TIMER);
+                if window.reveal.is_some() {
+                    InvalidateRect(h, &a.inspector.px(), 0);
+                } else if a.popup.as_ref().is_some_and(Popup::animated) {
+                    refresh(a);
+                }
+                return 0;
+            }
+            0x1a => {
+                a.reduced = App::reduced_motion();
+                if let Some(p) = &mut a.popup {
+                    p.reduced = a.reduced;
+                }
+                a.dirty = true;
+            }
             5 => {
+                a.hover = None;
+                a.hover_rect = None;
+                a.tip = None;
                 a.end_selection();
                 a.popup = None;
                 a.dirty = true
             }
             0x8001 => a.finish(),
+            updates::AVAILABLE_MESSAGE => {
+                a.update_available = true;
+                a.dirty = true;
+            }
             7 => a.dirty = true,
             8 => a.lost_focus(),
             16 => {
@@ -217,16 +383,26 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 return 0;
             }
             0x201 => {
+                if a.popup.is_none() {
+                    a.pressed = a.hit_at(x, y)
+                        .filter(|hit| a.enabled_action(hit.act) && !matches!(hit.act, Act::Select(_)))
+                        .map(|hit| (hit.act, hit.rect));
+                }
                 if w & 4 != 0 {
                     a.click_with_shift(x, y, true);
                 } else {
                     a.click(x, y);
                 }
-                if a.drag.is_some() || a.selection_drag.is_some() {
+                // A modal file picker or confirmation may have consumed the release.
+                if GetKeyState(1) >= 0 {
+                    a.pressed = None;
+                }
+                if a.pressed.is_some() || a.drag.is_some() || a.selection_drag.is_some() {
                     SetCapture(h);
                 }
             }
             0x202 => {
+                a.dirty |= a.pressed.take().is_some();
                 if a.selection_drag.is_some() {
                     a.drag_to(x, y);
                 }
@@ -235,8 +411,17 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 ReleaseCapture();
             }
             0x215 => {
+                a.dirty |= a.pressed.take().is_some();
                 a.end_selection();
                 a.drag = None;
+            }
+            0x2a3 => { // WM_MOUSELEAVE
+                window.pointer = None;
+                KillTimer(h, 1);
+                a.hover = None;
+                a.hover_rect = None;
+                a.tip = None;
+                a.dirty = true;
             }
             0x200 => {
                 if a.drag.is_some() || a.selection_drag.is_some() {
@@ -252,15 +437,17 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                     }
                 } else {
                     let hit = a.hit_at(x, y);
-                    let next = hit.as_ref().map(|hit| hit.act);
+                    let next = hit.as_ref().map(|hit| hit.act).filter(|&act| a.enabled_action(act));
                     SetCursor(LoadCursorW(0, if next.is_some() { 32649 } else { 32512 }));
-                    if next == a.hover {
+                    let rect = hit.as_ref().map(|hit| hit.rect).filter(|_| next.is_some());
+                    if next == a.hover && rect == a.hover_rect {
                         return 0;
                     }
                     a.hover = next;
+                    a.hover_rect = rect;
                     a.tip = None;
                     KillTimer(h, 1);
-                    if hit.is_some_and(|v| !v.tip.is_empty()) {
+                    if next.is_some() && hit.is_some_and(|v| !v.tip.is_empty()) {
                         SetTimer(h, 1, 420, 0);
                     }
                     a.dirty = true;
@@ -272,7 +459,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                     a.tip = a
                         .hits
                         .iter()
-                        .find(|hit| Some(hit.act) == a.hover && !hit.tip.is_empty())
+                        .find(|hit| Some(hit.rect) == a.hover_rect && Some(hit.act) == a.hover && !hit.tip.is_empty())
                         .map(|hit| (hit.tip.clone(), hit.rect));
                     a.dirty = true;
                 }
@@ -304,10 +491,6 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
         refresh(a);
         0
     })
-}
-#[link(name = "user32")]
-extern "system" {
-    fn SetWindowPos(hwnd: H, order: H, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
 }
 fn create_window() -> H {
     unsafe {
@@ -356,35 +539,14 @@ fn main() {
             dialog(0, "Cannot open the application window.", false);
             return;
         }
-        DwmSetWindowAttribute(hwnd, 20, &1, 4);
         let mut window = Window::new(hwnd);
+        apply_titlebar_theme(hwnd, window.app.appearance);
         window.app.start(Job::Init);
         WINDOW.with(|v| *v.borrow_mut() = Some(window));
         ShowWindow(hwnd, 5);
+        updates::check_on_startup(hwnd);
         let mut msg: Msg = std::mem::zeroed();
-        loop {
-            let animating = WINDOW.with(|v| {
-                v.borrow()
-                    .as_ref()
-                    .is_some_and(|w| w.app.popup.as_ref().is_some_and(Popup::animated))
-            });
-            if animating && PeekMessageW(&mut msg, 0, 0, 0, 1) == 0 {
-                if DwmFlush() != 0 {
-                    std::thread::sleep(std::time::Duration::from_millis(6))
-                }
-                WINDOW.with(|v| {
-                    if let Some(window) = v.borrow().as_ref() {
-                        refresh(&window.app)
-                    }
-                });
-                continue;
-            }
-            if !animating && GetMessageW(&mut msg, 0, 0, 0) <= 0 {
-                break;
-            }
-            if msg.id == 18 {
-                break;
-            }
+        while GetMessageW(&mut msg, 0, 0, 0) > 0 {
             TranslateMessage(&msg);
             DispatchMessageW(&msg);
         }

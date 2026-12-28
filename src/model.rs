@@ -13,7 +13,7 @@ use std::{
     time::Instant,
 };
 pub const PAGES: [&str; 6] = [
-    "Home",
+    "",
     "Assignment",
     "Lighting",
     "Macro",
@@ -155,6 +155,8 @@ pub enum List {
     Poll,
     Debounce,
     Language,
+    AppearanceMode,
+    ColorPreset,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Number {
@@ -180,7 +182,11 @@ pub enum Act {
     Import,
     Export,
     Activate,
-    Info,
+    MovePage(usize, bool),
+    TogglePage(usize),
+    ResetNavigation,
+    ChooseUiColor,
+    OpenRelease,
     Bind(u16),
     Default,
     Mod(usize),
@@ -227,20 +233,21 @@ pub struct Popup {
     pub from: f32,
     pub reduced: bool,
 }
+// Critically damped step response, normalized to land exactly on the last frame.
+pub fn settle(t: f32) -> f32 {
+    let x = 7. * t.clamp(0., 1.);
+    (1. - (1. + x) * (-x).exp()) / (1. - 8. * (-7_f32).exp())
+}
+
 impl Popup {
-    pub fn progress(&self) -> f32 {
-        if self.reduced {
-            return if self.closing { 0. } else { 1. };
-        }
-        let v = self.start.elapsed().as_secs_f32();
-        if self.closing {
-            (self.from - v / 0.1).max(0.)
-        } else {
-            (self.from + v / 0.145).min(1.)
-        }
-    }
     pub fn amount(&self) -> f32 {
-        1. - (1. - self.progress()).powi(3)
+        let target = if self.closing { 0. } else { 1. };
+        let duration = if self.closing { 0.100 } else { 0.160 };
+        let elapsed = self.start.elapsed().as_secs_f32();
+        if self.reduced || elapsed >= duration {
+            return target;
+        }
+        self.from + (target - self.from) * settle(elapsed / duration)
     }
     pub fn animated(&self) -> bool {
         // Keep requesting frames until the final state has actually been painted.
@@ -355,6 +362,9 @@ pub struct App {
     pub original: Option<Profile>,
     pub page: usize,
     pub page_before_settings: usize,
+    pub appearance: crate::theme::Appearance,
+    pub navigation: crate::settings::Navigation,
+    pub update_available: bool,
     pub tab: usize,
     pub area: usize,
     pub layer: usize,
@@ -386,6 +396,9 @@ pub struct App {
     pub visible: usize,
     pub recording: Option<(usize, Instant)>,
     pub held: [bool; 96],
+    pub key_pulse: [Option<Instant>; 96],
+    pub rgb_phase: Option<f32>,
+    pub mini_board: R,
     pub events: Vec<[u16; 3]>,
     pub status: String,
     pub error: bool,
@@ -394,6 +407,9 @@ pub struct App {
     pub hits: Vec<Hit>,
     pub hover: Option<Act>,
     pub focus: Option<Act>,
+    pub hover_rect: Option<R>,
+    pub pressed: Option<(Act, R)>,
+    pub inspector: R,
     pub drag: Option<(Act, R)>,
     pub popup: Option<Popup>,
     pub input: Option<(Number, String)>,
@@ -405,19 +421,31 @@ pub struct App {
     pub tip: Option<(String, R)>,
 }
 impl App {
-    pub fn new(window: H) -> Self {
+    pub fn reduced_motion() -> bool {
         let mut animation = 1;
         unsafe {
             SystemParametersInfoW(0x1042, 0, &mut animation, 0);
         }
+        animation == 0
+    }
+    pub fn new(window: H) -> Self {
+        let navigation = if window == 0 {
+            crate::settings::Navigation::default()
+        } else {
+            crate::settings::Navigation::load()
+        };
+        let page = navigation.startup();
         let mut a = Self {
             window,
             profile: demo(2),
             original: None,
             settings: crate::settings::Settings::defaults(crate::i18n::current()),
             settings_hardware_staged: false,
-            page: 1,
-            page_before_settings: 1,
+            page,
+            page_before_settings: page,
+            appearance: if window == 0 { crate::theme::Appearance::default() } else { crate::theme::Appearance::load() },
+            navigation,
+            update_available: false,
             tab: 0,
             area: 0,
             layer: 0,
@@ -449,6 +477,9 @@ impl App {
             visible: 1,
             recording: None,
             held: [false; 96],
+            key_pulse: [None; 96],
+            rgb_phase: None,
+            mini_board: R::default(),
             events: vec![],
             status: String::new(),
             error: false,
@@ -457,13 +488,16 @@ impl App {
             hits: vec![],
             hover: None,
             focus: None,
+            hover_rect: None,
+            pressed: None,
+            inspector: R::default(),
             drag: None,
             popup: None,
             input: None,
             w: 0.,
             h: 0.,
             s: 1.,
-            reduced: animation == 0,
+            reduced: Self::reduced_motion(),
             dirty: true,
             tip: None,
         };
@@ -472,6 +506,13 @@ impl App {
     }
     pub fn online(&self) -> bool {
         self.original.is_some()
+    }
+    pub fn rgb_animates(&self) -> bool {
+        let cfg = &self.profile.blocks[0];
+        let effect = cfg[9] as usize;
+        !self.reduced && !matches!(effect, 5 | 14)
+            && self.brightness_percent[effect] > 0
+            && cfg[24 + effect] < 5
     }
     pub fn changed(&self) -> bool {
         self.original

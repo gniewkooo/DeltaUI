@@ -340,6 +340,7 @@ fn lighting_selection_is_limited_to_custom_and_unblocked_ui() {
 #[test]
 fn native_controls() {
     let mut a = App::new(0);
+    a.activate(Act::Page(1), R::default(), 0., 0.);
     let mut canvas = Surface::new(1366, 700);
     a.render(&mut canvas);
     let mut tap = |a: &mut App, act: Act| {
@@ -442,7 +443,7 @@ fn lighting_follows_profile_across_keyboard_pages() {
     let mut app = App::new(0);
     let mut canvas = Surface::new(1366, 700);
     app.edit("effect 5 0\ncolor 255 0 0\nmulti 5 0".into());
-    for page in [2, 1, 4, 0] {
+    for page in [2, 1, 4] {
         app.activate(Act::Page(page), R::default(), 0., 0.);
         for enabled in [true, false] {
             app.render(&mut canvas);
@@ -487,7 +488,7 @@ fn native_layout() {
         (2560, 1440),
     ] {
         let mut canvas = Surface::new(w, h);
-        for page in 0..6 {
+        for page in 1..6 {
             a.page = page;
             a.render(&mut canvas);
             if page != 3 && page != 5 {
@@ -524,19 +525,28 @@ fn native_render() -> std::io::Result<()> {
     use std::io::Write;
     let path = std::env::temp_dir().join("delta-frames");
     std::fs::create_dir_all(&path)?;
-    for (w, h, page, tab) in [
-        (1920, 960, 1, 0),
-        (1673, 879, 1, 0),
-        (1366, 700, 1, 1),
-        (1366, 700, 2, 0),
-        (1366, 700, 4, 0),
-        (744, 551, 3, 0),
-        (744, 551, 2, 0),
+    for (w, h, page, tab, theme) in [
+        (1920, 960, 1, 0, None),
+        (1673, 879, 1, 0, None),
+        (1366, 700, 1, 1, None),
+        (1366, 700, 2, 0, None),
+        (1366, 700, 4, 0, None),
+        (744, 551, 3, 0, None),
+        (744, 551, 5, 0, None),
+        (1366, 700, 5, 0, None),
+        (744, 551, 2, 0, None),
+        (744, 551, 5, 0, Some((true, 2))),
+        (1366, 700, 2, 0, Some((true, 2))),
+        (1366, 700, 2, 0, Some((false, 1))),
     ] {
         let mut window = Window::new(0);
         let mut out = Surface::new(w, h);
         window.app.page = page;
         window.app.tab = tab;
+        if let Some((light, preset)) = theme {
+            window.app.appearance.light = light;
+            window.app.appearance.preset = preset;
+        }
         let area = r(0., 0., w as f32, h as f32).px();
         window.paint(out.dc, area, w, h);
         if w == 1920 {
@@ -572,7 +582,11 @@ fn native_render() -> std::io::Result<()> {
                 times[120], times[228], times[239]
             );
         }
-        let mut file = std::fs::File::create(path.join(format!("{w}-{page}.bmp")))?;
+        let name = match theme {
+            Some((light, preset)) => format!("{w}-{page}-{}-{preset}.bmp", if light { "light" } else { "dark" }),
+            None => format!("{w}-{page}.bmp"),
+        };
+        let mut file = std::fs::File::create(path.join(name))?;
         let n = (w * h * 4) as u32;
         file.write_all(b"BM")?;
         for field in [
@@ -1145,7 +1159,7 @@ fn settings_page_has_language_and_settings_actions_without_keyboard_preview() {
         }
         let close = app.hits.iter().find(|hit| hit.tip == "Close settings").unwrap();
         assert_eq!(close.act, Act::Page(2));
-        assert!(close.rect.y < 115. && close.rect.x > width as f32 * 0.6);
+        assert!(close.rect.y < 145. && close.rect.x > width as f32 * 0.6);
         if let Some(profile) = sidebar_profile {
             assert!(close.rect.right() < profile.rect.x);
         }
@@ -1181,4 +1195,182 @@ fn apply_language_updates_the_running_application() {
     assert!(!app.error, "{}", app.status);
     assert_eq!(crate::i18n::tr("Lighting"), "Oświetlenie");
     assert_eq!(app.settings.language, 1);
+}
+
+#[test]
+fn motion_is_bounded_and_reduced_motion_skips_intermediate_frames() {
+    assert_eq!(settle(0.), 0.);
+    assert_eq!(settle(1.), 1.);
+    for i in 1..=100 {
+        let t = i as f32 / 100.;
+        assert!(settle(t) >= settle(t - 0.01));
+        assert!(settle(t) <= 1.);
+    }
+    let mut window = Window::new(0);
+    let out = Surface::new(1000, 620);
+    let area = r(0., 0., 1000., 620.).px();
+    window.app.reduced = true;
+    window.paint(out.dc, area, 1000, 620);
+    window.app.activate(Act::Page(2), R::default(), 0., 0.);
+    window.paint(out.dc, area, 1000, 620);
+    assert!(window.reveal.is_none());
+    let a = &mut window.app;
+    let profile = a.hits.iter().find(|h| h.act == Act::Select(List::Profile)).unwrap().rect;
+    a.open_list(profile, List::Profile);
+    assert_eq!(a.popup.as_ref().unwrap().amount(), 1.);
+    a.close_list();
+    assert_eq!(a.popup.as_ref().unwrap().amount(), 0.);
+}
+
+#[test]
+fn inspector_transition_uses_current_hits_and_keeps_keyboard_interactive() {
+    let mut window = Window::new(0);
+    window.app.activate(Act::Page(1), R::default(), 0., 0.);
+    let out = Surface::new(1000, 620);
+    let area = r(0., 0., 1000., 620.).px();
+    window.app.reduced = false;
+    window.paint(out.dc, area, 1000, 620);
+    window.app.activate(Act::Page(2), R::default(), 0., 0.);
+    window.paint(out.dc, area, 1000, 620);
+    assert!(window.reveal.is_some());
+    let key = key_rect(&window.app, 17);
+    window.app.click(key.cx(), key.cy());
+    assert_eq!(window.app.selected, Some(17));
+    window.paint(out.dc, area, 1000, 620);
+    assert!(window.reveal.is_none());
+    assert_eq!(key_rect(&window.app, 17), key);
+}
+
+#[test]
+fn tab_visits_each_action_once_even_when_a_page_has_shortcuts() {
+    let mut a = App::new(0);
+    a.render(&mut Surface::new(1366, 700));
+    let mut visited = vec![];
+    for _ in 0..=a.hits.len() {
+        assert!(a.keyboard(9, 0, true));
+        let action = a.focus.unwrap();
+        if visited.contains(&action) {
+            assert_eq!(action, visited[0]);
+            break;
+        }
+        visited.push(action);
+    }
+    assert!(a.hits.iter().all(|hit| visited.contains(&hit.act)));
+}
+
+#[test]
+fn resizing_past_1440_keeps_the_keyboard_in_place() {
+    let mut a = App::new(0);
+    a.render(&mut Surface::new(1439, 840));
+    let before = a.board_bounds;
+    a.render(&mut Surface::new(1440, 840));
+    assert!((a.board_bounds.cx() - before.cx()).abs() < 2.);
+    assert!((a.board_bounds.w - before.w).abs() < 2.);
+}
+
+#[test]
+fn pressed_keycap_moves_without_moving_its_hit_target() {
+    let mut app = App::new(0);
+    app.brightness_percent[14] = 0;
+    let mut canvas = Surface::new(1366, 700);
+    app.render(&mut canvas);
+    let cap = key_rect(&app, 17);
+    let pixel = |canvas: &mut Surface, offset: f32| {
+        let x = cap.cx() as usize;
+        let y = (cap.y + cap.h * offset) as usize;
+        canvas.pixels()[y * 1366 + x] & 0xffffff
+    };
+    let top = pixel(&mut canvas, 0.09);
+    app.held[17] = true;
+    app.render(&mut canvas);
+    assert_eq!(key_rect(&app, 17), cap);
+    assert_ne!(pixel(&mut canvas, 0.09), top);
+    assert_eq!(pixel(&mut canvas, 0.72), 0x90939a);
+}
+
+#[test]
+fn rgb_preview_repaints_without_modifying_profile_or_hit_regions() {
+    let mut app = App::new(0);
+    let mut canvas = Surface::new(1366, 700);
+    app.edit("effect 0 0\nspeed 0 2\nmulti 0 8".into());
+    app.reduced = false;
+    assert!(app.rgb_animates());
+    app.rgb_phase = Some(0.);
+    app.render(&mut canvas);
+    let cap = key_rect(&app, 17);
+    let sample = (cap.y.round() as usize * 1366) + cap.cx() as usize;
+    let first = canvas.pixels()[sample];
+    let blocks = app.profile.blocks.clone();
+    app.rgb_phase = Some(1.);
+    app.render_rgb_frame(&mut canvas);
+    assert_ne!(canvas.pixels()[sample], first);
+    assert_eq!(key_rect(&app, 17), cap);
+    assert_eq!(app.profile.blocks, blocks);
+    app.reduced = true;
+    assert!(!app.rgb_animates());
+}
+
+#[test]
+fn only_labels_that_overflow_are_registered_for_expansion() {
+    let mut canvas = Surface::new(400, 200);
+    let anchor = r(12., 12., 40., 24.);
+    canvas.text(anchor, "A long label that must be truncated", 16., 0xffffff, false, false);
+    canvas.text(r(12., 40., 250., 24.), "Fits", 16., 0xffffff, false, false);
+    assert_eq!(canvas.overflow.len(), 1);
+    let label = canvas.overflow.pop().unwrap();
+    assert_eq!(label.anchor, anchor);
+    canvas.expanded_text(&label, 1.);
+    assert_ne!(canvas.pixels()[24 * 400 + 60], 0);
+}
+
+#[test]
+fn settings_controls_update_visible_tabs_in_both_layouts() {
+    let mut app = App::new(0);
+    assert_eq!(app.page, 2);
+    app.activate(Act::Page(5), R::default(), 0., 0.);
+    app.activate(Act::MovePage(4, false), R::default(), 0., 0.);
+    app.activate(Act::TogglePage(2), R::default(), 0., 0.);
+
+    for (width, height) in [(744, 551), (1366, 700)] {
+        app.render(&mut Surface::new(width, height));
+        let pages: Vec<_> = app.hits.iter().filter_map(|hit| {
+            match hit.act {
+                Act::Page(page) if hit.tip != "Close settings" => Some(page),
+                _ => None,
+            }
+        }).collect();
+        assert_eq!(pages, [1, 4, 3, 5]);
+        assert_eq!(app.hits.iter().find(|hit| hit.tip == "Close settings").unwrap().act, Act::Page(1));
+    }
+    app.activate(Act::Page(2), R::default(), 0., 0.);
+    assert_eq!(app.page, 5);
+    app.activate(Act::ResetNavigation, R::default(), 0., 0.);
+    assert!(app.navigation.visible(2));
+}
+
+#[test]
+fn appearance_changes_through_settings_without_editing_keyboard_profile() {
+    let mut app = App::new(0);
+    assert_eq!(app.navigation.pages().collect::<Vec<_>>(), [2, 1, 3, 4, 5]);
+    app.activate(Act::Page(5), R::default(), 0., 0.);
+    let mut canvas = Surface::new(744, 551);
+    app.render(&mut canvas);
+    let initial_bg = canvas.pixels()[0] & 0xffffff;
+    let profile = app.profile.blocks.clone();
+
+    let mut choose_next = |app: &mut App, list| {
+        let control = app.hits.iter().find(|hit| hit.act == Act::Select(list)).unwrap().rect;
+        app.click(control.cx(), control.cy());
+        app.keyboard(40, 0, true);
+        app.keyboard(13, 0, true);
+        app.render(&mut canvas);
+    };
+    choose_next(&mut app, List::AppearanceMode);
+    choose_next(&mut app, List::ColorPreset);
+
+    assert!(app.appearance.light);
+    assert_eq!(app.appearance.preset, 1);
+    assert_eq!(app.profile.blocks, profile);
+    assert_eq!(canvas.pixels()[0] & 0xffffff, app.appearance.palette().panel);
+    assert_ne!(canvas.pixels()[0] & 0xffffff, initial_bg);
 }

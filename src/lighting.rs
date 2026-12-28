@@ -43,3 +43,43 @@ pub fn preview_rgb(rgb_out: Color) -> Color {
     });
     u32::from_be_bytes([0, result[0], result[1], result[2]])
 }
+
+// Desktop preview of each firmware effect. It never writes to the device.
+pub fn effect_sample(
+    effect: usize, x: f32, y: f32, key: usize, time: f32, age: Option<f32>,
+) -> (f32, f32) {
+    use std::f32::consts::TAU;
+    let wave = |phase: f32| 0.5 + 0.5 * (phase * TAU).cos();
+    let radius = (x - 0.5).hypot(y - 0.42);
+    let angle = (y - 0.42).atan2(x - 0.5) / TAU;
+    let noise = |step: f32| {
+        let seed = (step as u32)
+            .wrapping_mul(0x9e3779b9)
+            .wrapping_add((key as u32).wrapping_mul(0x85ebca6b));
+        let hash = (seed ^ (seed >> 16)).wrapping_mul(0x21f0aaad);
+        ((hash ^ (hash >> 15)) & 255) as f32 / 255.
+    };
+    let reactive = age.map_or(0., |age| (1. - age / 0.9).clamp(0., 1.));
+    match effect {
+        0 => (-time * 0.55, 0.20 + 0.80 * wave(x - time * 0.55)),
+        1 => (time * 0.30 - x, 0.70 + 0.30 * wave(time * 0.30)),
+        2 => {
+            let frame = time * 3.;
+            let a = noise(frame.floor());
+            let b = noise(frame.floor() + 1.);
+            let value = a + (b - a) * frame.fract();
+            (value, 0.15 + 0.85 * value)
+        }
+        3 => (0., 0.10 + 0.90 * wave(time * 0.40)),
+        4 => (-time * 0.65, 0.08 + 0.92 * (1. - (time * 0.65 - x).rem_euclid(1.)).powi(3)),
+        6 => (angle + radius - time * 0.6 - x, 0.15 + 0.85 * wave(angle + radius - time * 0.6)),
+        7 => (noise(0.), 0.12 + 0.88 * wave(time * 0.8 + noise(0.)).powi(7)),
+        8 => (time * 0.4 + y, 0.18 + 0.82 * wave(x * 0.5 + y - time * 0.70)),
+        9 => (radius - time * 0.65, 0.08 + 0.92 * wave(radius * 1.7 - time * 0.65).powi(4)),
+        10 => (reactive * 0.2, 0.08 + 0.92 * reactive),
+        11 => (time * 0.35 - x, 0.16 + 0.84 * wave(time * 0.75).powi(8)),
+        12 => (time * 0.45, 0.12 + 0.88 * (1. - (y - wave(x - time * 0.55)).abs()).powi(4)),
+        13 => (x + time * 0.45, 0.08 + 0.92 * wave(y - time * 1.4 + wave(x * 9.)).powi(7)),
+        _ => (0., 1.),
+    }
+}

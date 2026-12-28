@@ -1,12 +1,10 @@
 use crate::win::*;
 use std::collections::HashMap;
 pub type Color = u32;
-pub const WHITE: Color = 0xf6f6f9;
-pub const BLUE: Color = 0x4959f2;
-pub const PANEL: Color = 0x171717;
-pub const BG: Color = 0x242424;
-pub const DIM: Color = 0x93959e;
-pub const BTN: Color = 0x5d5d5e;
+pub const UNIT: f32 = 4.;
+pub const CONTROL: f32 = 2. * UNIT;
+pub const CARD: f32 = 3. * UNIT;
+
 #[derive(Default, Debug, Clone, Copy, PartialEq)]
 pub struct R {
     pub x: f32,
@@ -79,8 +77,19 @@ pub fn to_hsv(c: Color, old: f32) -> [f32; 3] {
     };
     [(h / 6.).rem_euclid(1.), diff / max, max / 255.]
 }
+#[derive(Clone, PartialEq)]
+pub struct OverflowText {
+    pub anchor: R,
+    text: Vec<u16>,
+    size: f32,
+    weight: i32,
+    width: f32,
+}
+
 pub struct Surface {
     pub dc: H,
+    pub ui: crate::theme::Palette,
+    pub overflow: Vec<OverflowText>,
     pub w: i32,
     pub h: i32,
     bmp: H,
@@ -114,6 +123,8 @@ impl Surface {
             SetBkMode(dc, 1);
             Self {
                 dc,
+                ui: crate::theme::Appearance::default().palette(),
+                overflow: Vec::new(),
                 w,
                 h,
                 bmp,
@@ -220,6 +231,43 @@ impl Surface {
             self.shade(b, rad, |_, _| col)
         }
     }
+    pub fn tint(&mut self, b: R, color: Color, amount: f32) {
+        let q = b.px();
+        let (w, h) = (self.w, self.h);
+        let pixels = self.pixels();
+        for y in q.top.max(0)..q.bottom.min(h) {
+            for x in q.left.max(0)..q.right.min(w) {
+                let i = (y * w + x) as usize;
+                pixels[i] = mix(pixels[i], color, amount);
+            }
+        }
+    }
+    pub fn card(&mut self, b: R, scale: f32) {
+        self.frame(b, CARD * scale, 1., self.ui.edge, self.ui.panel);
+    }
+    // Draw only the perimeter. The cap, legend and live RGB stay intact.
+    pub fn ring(&mut self, b: R, radius: f32, stroke: f32, color: Color) {
+        let q = b.px();
+        let (w, h) = (self.w, self.h);
+        let pixels = self.pixels();
+        let rad = radius.min(b.w * 0.5).min(b.h * 0.5);
+        let inner = (rad - stroke).max(0.);
+        for y in q.top.max(0)..q.bottom.min(h) {
+            let dy = (y as f32 + 0.5 - b.cy()).abs() - b.h * 0.5 + rad;
+            for x in q.left.max(0)..q.right.min(w) {
+                let dx = (x as f32 + 0.5 - b.cx()).abs() - b.w * 0.5 + rad;
+                let dist = dx.max(dy).min(0.) + (dx.max(0.).powi(2) + dy.max(0.).powi(2)).sqrt();
+                let alpha = (rad - dist + 0.5).min(dist - inner + 0.5);
+                if alpha > 0. {
+                    let i = (y * w + x) as usize;
+                    pixels[i] = mix(pixels[i], color, alpha);
+                }
+            }
+        }
+    }
+    pub fn numeric(&mut self, b: R, text: &str, size: f32, ink: Color) {
+        self.write(b, text, size, ink, true, 2);
+    }
     pub fn frame(&mut self, b: R, rad: f32, stroke: f32, line: Color, bg: Color) {
         self.round(b, rad, line);
         self.round(b.inset(stroke.max(1.)), (rad - stroke).max(0.), bg)
@@ -247,12 +295,34 @@ impl Surface {
     pub fn text(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, bold: bool) {
         self.write(b, s, size, c, center, if bold { 600 } else { 400 });
     }
-    pub fn write(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, weight: i32) {
-        if s.is_empty() || b.w < 2. {
-            return;
+    pub fn expanded_text(&mut self, label: &OverflowText, scale: f32) {
+        let pad = 8. * scale;
+        let width = (label.width + 2. * pad + 2.).min(self.w as f32 - 4.);
+        let left = (label.anchor.x - pad).clamp(2., self.w as f32 - width - 2.);
+        let length = label.text.len() as i32 - 1;
+        let font = self.font(label.size, label.weight);
+        let mut measured = r(0., 0., width - 2. * pad, 0.).px();
+        unsafe {
+            SelectObject(self.dc, font);
+            DrawTextW(self.dc, label.text.as_ptr(), length, &mut measured, 0x400 | 0x10 | 0x800);
         }
+        let height = ((measured.bottom - measured.top) as f32 + 2. * pad)
+            .max(label.anchor.h).min(self.h as f32 - 4.);
+        let top = (label.anchor.cy() - label.size * 0.62 - pad)
+            .clamp(2., self.h as f32 - height - 2.);
+        let bounds = r(left, top, width, height);
+        self.frame(bounds, CONTROL * scale, 1., self.ui.control_edge, self.ui.rail);
+        let mut text_bounds = bounds.inset(pad).px();
+        unsafe {
+            SetTextColor(self.dc, self.ui.text.swap_bytes() >> 8);
+            DrawTextW(self.dc, label.text.as_ptr(), length, &mut text_bounds, 0x10 | 0x800);
+        }
+        self.pending = true;
+    }
+
+    fn font(&mut self, size: f32, weight: i32) -> H {
         let height = size.round().max(5.) as i32;
-        let font = *self
+        *self
             .fonts
             .entry((height, weight))
             .or_insert_with(|| unsafe {
@@ -272,6 +342,8 @@ impl Surface {
                     0,
                     wide(if weight == 1 {
                         "Segoe MDL2 Assets"
+                    } else if weight == 2 {
+                        "Consolas"
                     } else if weight == 700 {
                         "SF Pro Rounded"
                     } else if weight == 600 {
@@ -281,12 +353,32 @@ impl Surface {
                     })
                     .as_ptr(),
                 )
-            });
+            })
+    }
+
+    pub fn write(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, weight: i32) {
+        if s.is_empty() || b.w < 2. {
+            return;
+        }
+        let font = self.font(size, weight);
         let text = wide(crate::i18n::tr(s));
         let mut q = b.px();
         unsafe {
             SelectObject(self.dc, font);
             SetTextColor(self.dc, c.swap_bytes() >> 8);
+            // Key legends have their own hover feedback. Measure UI labels with
+            // the same selected font used by the ellipsis renderer.
+            if weight != 700 && weight != 1 {
+                let mut measured = Rect::default();
+                DrawTextW(self.dc, text.as_ptr(), text.len() as i32 - 1,
+                    &mut measured, 0x400 | 32 | 2048);
+                if measured.right > q.right - q.left {
+                    self.overflow.push(OverflowText {
+                        anchor: b, text: text.clone(), size, weight,
+                        width: measured.right as f32,
+                    });
+                }
+            }
             DrawTextW(
                 self.dc,
                 text.as_ptr(),

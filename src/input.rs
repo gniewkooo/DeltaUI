@@ -12,7 +12,7 @@ impl App {
     pub fn close_list(&mut self) {
         if let Some(p) = &mut self.popup {
             if !p.closing {
-                p.from = p.progress();
+                p.from = p.amount();
                 p.start = Instant::now();
                 p.closing = true;
                 p.settled = false;
@@ -28,7 +28,7 @@ impl App {
                     self.close_list();
                     return;
                 }
-                from = p.progress();
+                from = p.amount();
             }
         }
         let values = options(list);
@@ -126,9 +126,30 @@ impl App {
                 self.settings_hardware_staged = true;
             }
             List::Language => self.settings.language = i,
+            List::AppearanceMode | List::ColorPreset => {
+                let mut appearance = self.appearance;
+                if l == List::AppearanceMode {
+                    appearance.light = i == 1;
+                } else {
+                    appearance.preset = i;
+                }
+                self.apply_appearance(appearance);
+            }
         }
         self.dirty = true;
     }
+    fn apply_appearance(&mut self, appearance: crate::theme::Appearance) {
+        if self.window != 0 {
+            if let Err(error) = appearance.save() {
+                self.note(error, true);
+                return;
+            }
+            apply_titlebar_theme(self.window, appearance);
+        }
+        self.appearance = appearance;
+        self.dirty = true;
+    }
+
     fn read(&mut self, p: u8) {
         if !self.changed()
             || dialog(
@@ -267,11 +288,18 @@ impl App {
         }
         self.update_events();
     }
+    pub fn enabled_action(&self, a: Act) -> bool {
+        (self.recording.is_none() || a == Stop)
+            && (self.pending.is_none() || matches!(a, Page(_) | OpenRelease))
+            && match a {
+                Page(page) => self.navigation.visible(page),
+                MovePage(page, down) => self.navigation.neighbor(page, down).is_some(),
+                _ => true,
+            }
+    }
+
     pub fn activate(&mut self, a: Act, b: R, x: f32, y: f32) {
-        if self.recording.is_some() && a != Stop {
-            return;
-        }
-        if self.pending.is_some() && !matches!(a, Page(_)) {
+        if !self.enabled_action(a) {
             return;
         }
         // A hovered selector already has the active border in the backing buffer.
@@ -358,14 +386,29 @@ impl App {
                     self.start(Job::Export(p, path))
                 }
             }
-            Info => {
-                if self.status.is_empty() {
-                    let text = format!("DeltaUI\n{}", tr("No notifications."));
-                    dialog(self.window, &text, false);
-                } else {
-                    dialog(self.window, &self.status, false);
+            MovePage(..) | TogglePage(_) | ResetNavigation => {
+                let mut navigation = self.navigation;
+                match a {
+                    MovePage(page, down) => navigation.move_page(page, down),
+                    TogglePage(page) => navigation.toggle(page),
+                    _ => navigation = crate::settings::Navigation::default(),
+                }
+                let saved = if self.window == 0 { Ok(()) } else { navigation.save() };
+                match saved {
+                    Ok(()) => self.navigation = navigation,
+                    Err(error) => self.note(error, true),
                 }
             }
+            ChooseUiColor => {
+                if let Some(color) = choose_ui_color(self.window, self.appearance.accent()) {
+                    self.apply_appearance(crate::theme::Appearance {
+                        preset: crate::theme::CUSTOM,
+                        custom: color,
+                        ..self.appearance
+                    });
+                }
+            }
+            OpenRelease => crate::updates::open_release(self.window),
             Key(i) => self.pick(i),
             Layer => {
                 self.layer = 1 - self.layer;
@@ -577,6 +620,11 @@ impl App {
         }
         self.commit_input();
         let hit = self.hit_at(x, y);
+        if let Some(Key(i)) = hit.as_ref().map(|hit| hit.act) {
+            if self.enabled_action(Key(i)) {
+                self.key_pulse[i] = Some(Instant::now());
+            }
+        }
         if self.page == 2
             && self.profile.blocks[0][9] == 14
             && self.pending.is_none()
@@ -633,7 +681,10 @@ impl App {
         self.drag = None;
         self.end_selection();
         self.held.fill(false);
+        self.key_pulse.fill(None);
         self.hover = None;
+        self.hover_rect = None;
+        self.pressed = None;
         self.tip = None;
         if let Some((start, _)) = self.recording.take() {
             self.events.truncate(start);
@@ -720,17 +771,22 @@ impl App {
             }
             if vk == 9 {
                 let back = unsafe { GetKeyState(16) } < 0;
-                let i = self.hits.iter().position(|h| Some(h.act) == self.focus);
-                let n = self.hits.len();
+                // Navigation shortcuts and the page heading can share an action.
+                // Focus identifies actions, so each must occur only once in the cycle.
+                let mut actions = Vec::with_capacity(self.hits.len());
+                for hit in &self.hits {
+                    if self.enabled_action(hit.act) && !actions.contains(&hit.act) {
+                        actions.push(hit.act);
+                    }
+                }
+                let n = actions.len();
                 if n > 0 {
-                    self.focus = Some(
-                        self.hits[if back {
-                            (i.unwrap_or(0) + n - 1) % n
-                        } else {
-                            i.map_or(0, |i| (i + 1) % n)
-                        }]
-                        .act,
-                    );
+                    let i = actions.iter().position(|&act| Some(act) == self.focus);
+                    self.focus = Some(actions[if back {
+                        (i.unwrap_or(0) + n - 1) % n
+                    } else {
+                        i.map_or(0, |i| (i + 1) % n)
+                    }]);
                     self.dirty = true;
                 }
                 return true;
@@ -761,6 +817,9 @@ impl App {
             }
         }
         if let Some(i) = key {
+            if down && !self.held[i] {
+                self.key_pulse[i] = Some(Instant::now());
+            }
             if self.held[i] != down {
                 self.held[i] = down;
                 self.dirty = true

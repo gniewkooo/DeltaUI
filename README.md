@@ -8,20 +8,32 @@ wymagają osobnej definicji urządzenia i wariantu kompilacji.
 
 ## Uruchomienie
 
-Po kompilacji uruchom `bin\DeltaUI.exe`. Repozytorium zawiera kod źródłowy;
-pliki EXE i katalog `bin` nie są częścią źródeł. Do działania wystarczy zbudowany
+Po kompilacji uruchom `bin\DeltaUI.exe`. Repozytorium zawiera kod źródłowy.
+Pliki EXE i katalog `bin` nie są częścią źródeł. Do działania wystarczy zbudowany
 plik EXE. Program tworzy własne okno Win32, rysuje interfejs w Rust i komunikuje
-się z klawiaturą przez systemowy interfejs HID. Nie wymaga przeglądarki, WebView,
-internetu ani .NET.
+się z klawiaturą przez systemowy interfejs HID. Konfigurowanie klawiatury działa offline. Połączenie z internetem służy do
+sprawdzania dostępności nowej wersji.
 
 ## Obsługa
 
-1. Podłącz przez USB jedną obsługiwaną klawiaturę i zamknij inne konfiguratory klawiatury. Program odczyta aktywny profil w tle. „Offline preview” oznacza dane przykładowe. Aby ponowić odczyt, kliknij ikonę odświeżania lub Home → Read.
+DeltaUI domyślnie otwiera **Oświetlenie**. Ikona koła zębatego wśród zakładek
+prowadzi do **Ustawień**, gdzie znajdziesz także odczyt urządzenia i aktywację
+profilu. Skrócone etykiety możesz rozwinąć przez najechanie na wielokropek.
+
+1. Podłącz przez USB jedną obsługiwaną klawiaturę i zamknij inne konfiguratory klawiatury. Program odczyta aktywny profil w tle. „Offline preview” oznacza dane przykładowe. Aby ponowić odczyt, kliknij ikonę odświeżania lub **Ustawienia → Odczytaj**.
 2. Przed edycją wybierz Export. Plik .delta obejmuje zapisany na klawiaturze wybrany profil i wszystkie 10 wspólnych makr. Import wymaga potwierdzenia i przywraca ustawienia profilu, palety RGB, obie warstwy przypisań (również skróty i przypisania makr), powtórzenia oraz Key Priority i makra. Zmiana wspólnych makr wpływa też na inne profile. Niezapisane edycje w aplikacji są odrzucane przy imporcie. Wszystkie importowane zmiany są walidowane przed zapisem USB; nieznane pola urządzenia pozostają bez zmian. Program zapisuje tylko zmienione sekcje, zachowując grupy raportów wymagane przez firmware. Ponowny import identycznych danych nie wykonuje zapisów. Język aplikacji pozostaje w osobnym pliku `.deltaui-settings`. Przerwanie zapisu może pozostawić część zmian na urządzeniu.
-3. Lista Current Profile wczytuje profil do edycji. Aby aktywować go sprzętowo, wybierz Home → Activate profile. Zapis działa tylko na aktywnym profilu. Ctrl+S lub przycisk zapisu zatwierdza zmiany ze wszystkich zakładek. Aplikacja porównuje dane urządzenia ze stanem sprzed edycji i odczytuje zapisane sekcje ponownie.
+3. Lista Current Profile wczytuje profil do edycji. Aby aktywować go sprzętowo, wybierz **Ustawienia → Aktywuj profil**. Zapis działa tylko na aktywnym profilu. Ctrl+S lub przycisk zapisu zatwierdza zmiany ze wszystkich zakładek. Aplikacja porównuje dane urządzenia ze stanem sprzed edycji i odczytuje zapisane sekcje ponownie.
 4. W Assignment zaznacz klawisz na białej klawiaturze, wybierz kategorię i funkcję. Fn1 przełącza drugą warstwę. W Lighting wybierz Custom effect i Cust1–Cust5. Kliknięcie wybiera jeden klawisz, a przeciągnięcie lewym przyciskiem myszy po klawiaturze zaznacza klawisze prostokątem, jak na pulpicie. Shift + kliknięcie dodaje klawisz do zaznaczenia; Shift + przeciągnięcie dodaje cały obszar. Wybrany kolor (paleta, próbki lub pola RGB) stosuje się do wszystkich zaznaczonych klawiszy. Kliknięcie pustego miejsca na klawiaturze czyści zaznaczenie. Przed pierwszym zaznaczeniem domyślnie edytowany jest klawisz A.
 5. W Macro okrągły przycisk rozpoczyna nagrywanie w oknie programu. Po zwolnieniu klawiszy kliknij kwadrat. Utrata fokusu anuluje bieżące nagranie. Przycisk ze znakiem wyboru stosuje edycję zdarzenia. Dyskietka zapisuje zmiany na urządzeniu. Limit wynosi 80 zdarzeń i 32767 ms opóźnienia na zdarzenie. Akcje myszy można przypisać bezpośrednio w Assignment. Format zapisu makr obsługiwany przez projekt obejmuje zdarzenia klawiatury.
 6. W Key Priority wybierz grupę, dwa różne klawisze, priorytet i stan przełącznika. Limit wynosi 20 grup. Kółko myszy przewija grupy, zdarzenia makra i długie listy. Pola liczbowe przyjmują wpisaną wartość po Enter lub kliknięciu innego elementu. Esc anuluje wpis.
+
+### Podgląd klawiatury
+
+Wciśnięty klawisz w podglądzie szarzeje i wizualnie obniża się o około 10%
+wysokości. Dynamiczne efekty RGB mają podgląd zależny od wybranego trybu, jasności
+i szybkości. Tryby stałe i własne pozostają statyczne. Aplikacja uwzględnia
+systemowe ustawienie animacji Windows. Podgląd RGB przedstawia przybliżony
+wygląd efektów urządzenia i działa także na danych przykładowych.
 
 ## Ustawienia aplikacji
 
@@ -32,6 +44,41 @@ Windows. Ustawienia USB są zapisywane na aktywnym profilu. Plik
 wartości domyślnych wczytują je do formularza, gdzie można je sprawdzić przed
 zastosowaniem. Przywracany język pochodzi z ostatniego uruchomienia instalatora,
 które zapisało wybór.
+
+### Wygląd
+
+W **Ustawienia → Wygląd** wybierz tryb jasny lub ciemny. Paletę można zmieniać
+niezależnie od trybu. Do wyboru są klasyczny niebieski oraz pastelowe zestawy
+lawendowy, miętowy, różowy, błękitny i brzoskwiniowy. **Wybierz kolor…** otwiera
+systemowy selektor Windows. Wybrany kolor zmienia akcent i odcień powierzchni
+interfejsu. Obok przycisku widać aktywną próbkę i jej wartość HEX.
+Systemowy pasek tytułu dopasowuje się do jasnego lub ciemnego trybu.
+Na Windows 11 korzysta też z kolorów aktywnej palety.
+
+Motyw, paleta i ostatni własny kolor zapisują się automatycznie na tym koncie
+Windows. Ustawienia wyglądu dotyczą aplikacji. Kolory urządzenia i jego podglądu
+ustawia się w zakładce **Oświetlenie**.
+
+### Układ zakładek
+
+W sekcji **Układ zakładek** użyj strzałek w górę lub w dół, aby zmienić kolejność.
+Przyciski **Ukryj zakładkę** i **Pokaż zakładkę** zmieniają jej widoczność.
+Ustawienia można przesuwać w kolejności i zawsze są dostępne. Zmiany układu
+zapisują się od razu na bieżącym koncie Windows jako preferencje lokalne,
+poza plikiem `.deltaui-settings`. **Przywróć układ zakładek** przywraca
+kolejność **Oświetlenie → Przypisania → Makro → SNAP TAP → Ustawienia**
+i pokazuje wszystkie sekcje.
+
+Jeśli Oświetlenie jest ukryte, DeltaUI otwiera pierwszą widoczną sekcję roboczą.
+Jeśli ukryto wszystkie sekcje robocze, przy uruchomieniu otwierają się Ustawienia.
+
+### Aktualizacje
+
+Przy uruchomieniu DeltaUI sprawdza w tle najnowsze publiczne stabilne wydanie
+w GitHub Releases. Gdy dostępna jest nowsza wersja, w nagłówku pojawia się
+**Dostępna aktualizacja**. Kliknięcie otwiera stronę wydania w domyślnej
+przeglądarce, skąd można pobrać instalator. Bez połączenia z GitHubem
+aplikacja pozostaje dostępna do konfiguracji klawiatury.
 
 ## Instalator Windows
 
@@ -78,6 +125,7 @@ Wtedy EXE znajdziesz w `target/release/DeltaUI.exe`.
 - `src/main.rs`, `win.rs` i `draw.rs` odpowiadają za okno, obsługę komunikatów i bufory rysowania.
 - `src/view.rs`, `model.rs`, `input.rs` i `matrix.rs` zawierają układ, stan, sterowanie i mapę ANSI.
 - `src/keyboards/` zawiera definicję urządzenia i mapę Delty. `examples/custom_keyboard.rs` jest szablonem własnego wariantu kompilacji.
+- `src/lighting.rs`, `settings.rs` i `updates.rs` odpowiadają za podgląd RGB, preferencje konta Windows i sprawdzanie wydań.
 - `src/hid.rs`, `protocol.rs` i `editor.rs` obsługują USB, format kopii i edycję ustawień.
 - `cargo test --locked --offline` uruchamia testy bez zapisu do klawiatury.
 - `cargo test --release native_render -- --ignored --nocapture` generuje obrazy kontrolne w katalogu tymczasowym delta-frames i mierzy czas rysowania menu.
@@ -101,6 +149,8 @@ obrazy w katalogu tymczasowym systemu.
 | Brak linkera lub błędy zasobów | Doinstaluj narzędzia C++/Windows SDK dla MSVC albo odpowiedni MinGW dla GNU. |
 
 ## Wkład w projekt i prywatne pliki
+
+Historia zmian aplikacji znajduje się w [CHANGELOG.md](CHANGELOG.md).
 
 Zmiany proponuj przez fork i pull request. Opisz problem, zachowanie po zmianie
 i wykonane sprawdzenia. Przy obsłudze kolejnej klawiatury skorzystaj z

@@ -68,8 +68,22 @@ struct OpenFile {
     reserved2: u32,
     ex: u32,
 }
+#[repr(C)]
+struct ChooseColor {
+    size: u32,
+    window: H,
+    instance: H,
+    rgb: u32,
+    custom: *mut u32,
+    flags: u32,
+    data: isize,
+    hook: H,
+    template: *const u16,
+}
+
 #[link(name = "comdlg32")]
 extern "system" {
+    fn ChooseColorW(dialog: *mut ChooseColor) -> i32;
     fn GetOpenFileNameW(ofn: *mut OpenFile) -> i32;
     fn GetSaveFileNameW(ofn: *mut OpenFile) -> i32;
 }
@@ -77,8 +91,17 @@ extern "system" {
 extern "system" {
     pub fn GetModuleHandleW(s: *const u16) -> H;
 }
+#[repr(C)]
+pub struct MouseTracking {
+    pub size: u32,
+    pub flags: u32,
+    pub window: H,
+    pub timeout: u32,
+}
 #[link(name = "user32")]
 extern "system" {
+    pub fn SetWindowPos(hwnd: H, order: H, x: i32, y: i32, w: i32, h: i32, flags: u32) -> i32;
+    fn RedrawWindow(window: H, rect: *const Rect, region: H, flags: u32) -> i32;
     pub fn SetProcessDpiAwarenessContext(v: H) -> i32;
     pub fn RegisterClassW(c: *const Class) -> u16;
     pub fn CreateWindowExW(
@@ -95,14 +118,17 @@ extern "system" {
         instance: H,
         p: *mut c_void,
     ) -> H;
+    pub fn IsIconic(h: H) -> i32;
     pub fn ShowWindow(h: H, cmd: i32) -> i32;
     pub fn DestroyWindow(h: H) -> i32;
     pub fn LoadCursorW(inst: H, id: usize) -> H;
     pub fn LoadIconW(inst: H, id: usize) -> H;
     pub fn SetCursor(cur: H) -> H;
+    pub fn TrackMouseEvent(request: *mut MouseTracking) -> i32;
     pub fn PostQuitMessage(n: i32);
     pub fn DefWindowProcW(h: H, m: u32, w: usize, l: isize) -> isize;
     pub fn GetMessageW(msg: *mut Msg, w: H, a: u32, b: u32) -> i32;
+    #[cfg(test)]
     pub fn PeekMessageW(msg: *mut Msg, w: H, a: u32, b: u32, remove: u32) -> i32;
     pub fn TranslateMessage(m: *const Msg) -> i32;
     pub fn DispatchMessageW(m: *const Msg) -> isize;
@@ -125,7 +151,6 @@ extern "system" {
 #[link(name = "dwmapi")]
 extern "system" {
     pub fn DwmSetWindowAttribute(h: H, id: u32, data: *const i32, n: u32) -> i32;
-    pub fn DwmFlush() -> i32;
 }
 #[link(name = "gdi32")]
 extern "system" {
@@ -141,6 +166,9 @@ extern "system" {
     pub fn SelectObject(dc: H, obj: H) -> H;
     pub fn DeleteObject(obj: H) -> i32;
     pub fn DeleteDC(dc: H) -> i32;
+    // BLENDFUNCTION is four bytes passed by value (AC_SRC_OVER, 0, alpha, 0).
+    pub fn GdiAlphaBlend(dc: H, x: i32, y: i32, w: i32, h: i32, src: H,
+        sx: i32, sy: i32, sw: i32, sh: i32, blend: u32) -> i32;
     pub fn BitBlt(dc: H, x: i32, y: i32, w: i32, h: i32, src: H, sx: i32, sy: i32, rop: u32)
         -> i32;
     pub fn SetBkMode(dc: H, m: i32) -> i32;
@@ -180,6 +208,49 @@ pub fn dialog(window: H, msg: &str, question: bool) -> bool {
 }
 pub fn choose_path(window: H, save: bool, p: u8) -> Option<std::path::PathBuf> {
     choose_file(window, save, &format!("DeltaUI-profile-{p}.delta"), "DeltaUI (*.delta)\0*.delta\0", "delta")
+}
+
+pub fn choose_ui_color(window: H, initial: u32) -> Option<u32> {
+    let mut custom = [0xffffff; 16];
+    let mut dialog = ChooseColor {
+        size: std::mem::size_of::<ChooseColor>() as u32,
+        window,
+        instance: 0,
+        rgb: initial.swap_bytes() >> 8,
+        custom: custom.as_mut_ptr(),
+        flags: 3, // CC_RGBINIT | CC_FULLOPEN
+        data: 0,
+        hook: 0,
+        template: std::ptr::null(),
+    };
+    (unsafe { ChooseColorW(&mut dialog) } != 0).then(|| dialog.rgb.swap_bytes() >> 8)
+}
+
+pub fn apply_titlebar_theme(window: H, appearance: crate::theme::Appearance) {
+    const IMMERSIVE_DARK_MODE: u32 = 20;
+    const LEGACY_DARK_MODE: u32 = 19;
+    const CAPTION_COLOR: u32 = 35;
+    const TEXT_COLOR: u32 = 36;
+    const FRAME_CHANGED: u32 = 0x0020;
+    const KEEP_POSITION_SIZE_AND_ORDER: u32 = 0x0001 | 0x0002 | 0x0004 | 0x0010;
+    const INVALIDATE_FRAME: u32 = 0x0001 | 0x0400;
+
+    let dark = i32::from(!appearance.light);
+    let palette = appearance.palette();
+    let caption = (palette.panel.swap_bytes() >> 8) as i32;
+    let text = (palette.text.swap_bytes() >> 8) as i32;
+
+    unsafe {
+        // Windows 10 uses the immersive mode flag. Windows 11 can additionally
+        // take explicit caption and title colors from the current palette.
+        if DwmSetWindowAttribute(window, IMMERSIVE_DARK_MODE, &dark, 4) < 0 {
+            DwmSetWindowAttribute(window, LEGACY_DARK_MODE, &dark, 4);
+        }
+        DwmSetWindowAttribute(window, CAPTION_COLOR, &caption, 4);
+        DwmSetWindowAttribute(window, TEXT_COLOR, &text, 4);
+        SetWindowPos(window, 0, 0, 0, 0, 0, FRAME_CHANGED | KEEP_POSITION_SIZE_AND_ORDER);
+        RedrawWindow(window, std::ptr::null(), 0, INVALIDATE_FRAME);
+    }
 }
 
 pub fn choose_settings_path(window: H, save: bool) -> Option<std::path::PathBuf> {

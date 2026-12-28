@@ -181,3 +181,25 @@ The backup contains unsupported keyboard settings.|Kopia zawiera nieobsługiwane
 Connect a supported keyboard via USB, close other keyboard configuration apps, and retry.|Podłącz obsługiwaną klawiaturę przez USB, zamknij inne konfiguratory klawiatury i spróbuj ponownie.|Schließen Sie eine unterstützte Tastatur per USB an, schließen Sie andere Tastatur-Konfiguratoren und versuchen Sie es erneut.|Branchez un clavier compatible en USB, fermez les autres configurateurs de clavier et réessayez.|Подключите поддерживаемую клавиатуру по USB, закройте другие программы настройки клавиатуры и повторите попытку.|Conecta un teclado compatible por USB, cierra otros configuradores de teclado y vuelve a intentarlo.
 Connect only one supported keyboard.|Podłącz tylko jedną obsługiwaną klawiaturę.|Schließen Sie nur eine unterstützte Tastatur an.|Branchez un seul clavier compatible.|Подключите только одну поддерживаемую клавиатуру.|Conecta un solo teclado compatible.
 Close settings|Zamknij ustawienia|Einstellungen schließen|Fermer les paramètres|Закрыть настройки|Cerrar ajustes
+Start recording to add events.|Rozpocznij nagrywanie, aby dodać zdarzenia.|Starte die Aufnahme, um Ereignisse hinzuzufügen.|Lancez l’enregistrement pour ajouter des événements.|Начните запись, чтобы добавить события.|Inicia la grabación para añadir eventos.
+Navigation|Układ zakładek|Navigation|Navigation|Навигация|Navegación
+Always visible|Zawsze widoczne|Immer sichtbar|Toujours visible|Всегда видно|Siempre visible
+Hide tab|Ukryj zakładkę|Tab ausblenden|Masquer l’onglet|Скрыть вкладку|Ocultar pestaña
+Show tab|Pokaż zakładkę|Tab anzeigen|Afficher l’onglet|Показать вкладку|Mostrar pestaña
+Move up|Przenieś wyżej|Nach oben|Monter|Переместить выше|Mover arriba
+Move down|Przenieś niżej|Nach unten|Descendre|Переместить ниже|Mover abajo
+Reset tab layout|Przywróć układ zakładek|Tab-Anordnung zurücksetzen|Réinitialiser les onglets|Сбросить порядок вкладок|Restablecer pestañas
+Update available|Dostępna aktualizacja|Update verfügbar|Mise à jour disponible|Доступно обновление|Actualización disponible
+Appearance|Wygląd|Darstellung|Apparence|Внешний вид|Apariencia
+Theme|Motyw|Designmodus|Thème|Тема|Tema
+Color palette|Paleta kolorów|Farbpalette|Palette de couleurs|Цветовая палитра|Paleta de colores
+Dark mode|Ciemny|Dunkel|Sombre|Тёмная|Oscuro
+Light mode|Jasny|Hell|Clair|Светлая|Claro
+Classic blue|Klasyczny niebieski|Klassisches Blau|Bleu classique|Классический синий|Azul clásico
+Lavender|Lawendowy|Lavendel|Lavande|Лавандовый|Lavanda
+Mint|Miętowy|Minze|Menthe|Мятный|Menta
+Pastel pink|Pastelowy róż|Pastellrosa|Rose pastel|Пастельно-розовый|Rosa pastel
+Sky blue|Błękitny|Himmelblau|Bleu ciel|Небесно-голубой|Azul cielo
+Peach|Brzoskwiniowy|Pfirsich|Pêche|Персиковый|Melocotón
+Custom color|Własny kolor|Eigene Farbe|Couleur personnalisée|Свой цвет|Color personalizado
+Choose color…|Wybierz kolor…|Farbe auswählen…|Choisir une couleur…|Выбрать цвет…|Elegir color…

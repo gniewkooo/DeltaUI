@@ -2,26 +2,8 @@ use std::{collections::HashMap, sync::{OnceLock, atomic::{AtomicUsize, Ordering}
 
 static LANGUAGE: OnceLock<AtomicUsize> = OnceLock::new();
 const INSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\DeltaUI";
-const PREFERENCES_KEY: &str = r"Software\DeltaUI";
 const HKCU: usize = 0x80000001u32 as i32 as isize as usize;
 static CATALOG: OnceLock<HashMap<&'static str, [&'static str; 5]>> = OnceLock::new();
-
-#[link(name = "advapi32")]
-extern "system" {
-    fn RegGetValueW(
-        key: usize,
-        subkey: *const u16,
-        value: *const u16,
-        flags: u32,
-        value_type: *mut u32,
-        data: *mut u16,
-        size: *mut u32,
-    ) -> i32;
-    fn RegSetKeyValueW(
-        key: usize, subkey: *const u16, value: *const u16,
-        value_type: u32, data: *const u32, size: u32,
-    ) -> i32;
-}
 
 fn language_index(id: u16) -> usize {
     match id {
@@ -40,13 +22,13 @@ pub fn installed_language() -> usize {
     let mut buffer = [0u16; 16];
     let mut size = std::mem::size_of_val(&buffer) as u32;
     let result = unsafe {
-        RegGetValueW(
+        crate::settings::RegGetValueW(
             HKCU,
             path.as_ptr(),
             name.as_ptr(),
             2, // RRF_RT_REG_SZ
             std::ptr::null_mut(),
-            buffer.as_mut_ptr(),
+            buffer.as_mut_ptr().cast(),
             &mut size,
         )
     };
@@ -60,19 +42,10 @@ pub fn installed_language() -> usize {
 }
 
 fn preferred_language() -> usize {
-    let path = crate::win::wide(PREFERENCES_KEY);
-    let name = crate::win::wide("Language");
-    let mut value = 0u32;
-    let mut size = 4;
-    let result = unsafe {
-        RegGetValueW(HKCU, path.as_ptr(), name.as_ptr(), 16, std::ptr::null_mut(),
-            (&mut value as *mut u32).cast(), &mut size)
-    };
-    if result == 0 && (value as usize) < crate::settings::LANGUAGES.len() {
-        value as usize
-    } else {
-        installed_language()
-    }
+    crate::settings::preference("Language")
+        .map(|value| value as usize)
+        .filter(|&value| value < crate::settings::LANGUAGES.len())
+        .unwrap_or_else(installed_language)
 }
 
 pub fn current() -> usize {
@@ -83,13 +56,7 @@ pub fn set(index: usize) -> crate::protocol::Res<()> {
     if index >= crate::settings::LANGUAGES.len() {
         return Err("Invalid DeltaUI settings file.".into());
     }
-    let path = crate::win::wide(PREFERENCES_KEY);
-    let name = crate::win::wide("Language");
-    let value = index as u32;
-    let result = unsafe { RegSetKeyValueW(HKCU, path.as_ptr(), name.as_ptr(), 4, &value, 4) };
-    if result != 0 {
-        return Err(std::io::Error::from_raw_os_error(result).to_string());
-    }
+    crate::settings::set_preference("Language", index as u32)?;
     LANGUAGE.get_or_init(|| AtomicUsize::new(index)).store(index, Ordering::Relaxed);
     Ok(())
 }
