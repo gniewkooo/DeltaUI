@@ -449,11 +449,16 @@ fn lighting_follows_profile_across_keyboard_pages() {
             app.render(&mut canvas);
             let cap = app.hits.iter().find(|hit| hit.act == Act::Key(17)).unwrap().rect;
             let pixels = canvas.pixels();
-            for (key, plastic) in [(17, 0xe1e6eb), (9, 0xcacaca)] {
+            let plastics = if enabled {
+                [(17, 0xa39a8c), (9, 0x777166)]
+            } else {
+                [(17, 0xeeeae2), (9, 0xc3c0b7)]
+            };
+            for (key, plastic) in plastics {
                 let rect = app.hits.iter().find(|hit| hit.act == Act::Key(key)).unwrap().rect;
                 let x = rect.cx() as usize;
                 // Sample the plastic well inside the bevel and below the legend.
-                for offset in [0.65, 0.72, 0.79] {
+                for offset in [0.55, 0.62, 0.68] {
                     let y = (rect.y + rect.h * offset) as usize;
                     assert_eq!(pixels[y * 1366 + x] & 0xffffff, plastic);
                 }
@@ -473,6 +478,69 @@ fn lighting_follows_profile_across_keyboard_pages() {
             app.activate(Act::Power, R::default(), 0., 0.);
         }
     }
+}
+
+#[test]
+fn delta_preview_preserves_the_physical_caps_and_click_targets() {
+    let mut app = App::new(0);
+    app.edit("effect 14 0".into());
+    let original = app.profile.blocks.clone();
+    assert_eq!(app.color(6), 0xff0000);
+    assert_eq!(app.color(9), 0xffffff);
+    assert_eq!(app.color(76), 0x00ff00);
+    let mut canvas = Surface::new(1920, 960);
+    for lit in [false, true] {
+        app.brightness_percent[14] = if lit { 100 } else { 0 };
+        app.render(&mut canvas);
+        for k in super::matrix::KEYS {
+            let b = key_rect(&app, k.id);
+            assert_eq!(app.hit_at(b.cx(), b.cy()).unwrap().act, Act::Key(k.id));
+        }
+        let pixel = |x: f32, y: f32| y as usize * 1920 + x as usize;
+        let pixels = canvas.pixels();
+        for board in [app.board_bounds, app.mini_board] {
+            let pitch = board.w / 19.44;
+            let sample = |id| {
+                let key = super::matrix::KEYS.iter().find(|k| k.id == id).unwrap();
+                let x = board.x + (0.62 + key.x + key.w / 2.) * pitch;
+                // Keep the Esc sample clear of the small printed badge.
+                let offset = if id == 0 { 0.74 } else { 0.60 };
+                let y = board.y + (0.61 + key.y + offset) * pitch;
+                pixels[pixel(x, y)] & 0xffffff
+            };
+            assert_eq!(sample(29), if lit { 0x594f4b } else { 0x8c858c });
+            assert_eq!(sample(80), sample(9)); // Backslash and A
+            assert_eq!(sample(30), sample(75)); // F5 and Enter
+            assert_ne!(sample(30), sample(6)); // F5 and F1
+            let [_, red, green, _] = sample(0).to_be_bytes();
+            assert!(red.saturating_sub(green) > 90);
+        }
+        assert_eq!(app.profile.blocks, original);
+    }
+}
+
+#[test]
+fn selecting_a_key_preserves_its_face_and_leds_on_adjacent_keys() {
+    let mut app = lighting_app();
+    let mut canvas = Surface::new(1366, 700);
+    app.render(&mut canvas);
+    let a = key_rect(&app, 9);
+    let s = key_rect(&app, 15);
+    let before = canvas.pixels().to_vec();
+    app.click(a.cx(), a.cy());
+    app.end_selection();
+    app.render(&mut canvas);
+    let after = canvas.pixels();
+    let changed = |b: R| {
+        let q = b.px();
+        (q.top..q.bottom).any(|y| (q.left..q.right).any(|x| {
+            let n = (y * 1366 + x) as usize;
+            before[n] != after[n]
+        }))
+    };
+    assert!(changed(a));
+    assert!(!changed(a.inset(a.h * 0.17)));
+    assert!(!changed(s.inset(1.)));
 }
 
 #[test]

@@ -103,6 +103,23 @@ pub fn description(code: u16) -> String {
             .unwrap_or_else(|| message("Code {}", &[&code])),
     }
 }
+// First offline palette, indexed by matrix slot rather than draw order.
+// A successful device read replaces the entire demo profile.
+fn demo_light(key: usize) -> Color {
+    match key {
+        0 | 6 | 8 | 23 | 25 | 28 | 29 | 37 | 40 | 52 | 55 | 70 | 74 | 93 => 0xff0000,
+        11 | 18 | 22 | 32 | 62 | 65 | 79 => 0xff1e00,
+        16 | 20 | 24 | 45 | 49 | 64 | 67 | 85 | 90 | 95 => 0xff8700,
+        2 | 10 | 14 | 26 | 30 | 54 | 63 => 0x000fff,
+        15 | 19 | 38 | 48 | 51 | 68 | 72 | 76 | 80 | 91 => 0x00ff00,
+        7 | 17 | 27 | 42 | 46 | 50 | 60 | 69 | 71 | 86 => 0x7d00ff,
+        34 | 44 | 57 | 66 | 83 | 84 => 0x0096ff,
+        13 | 33 | 56 | 92 => 0xff0064,
+        3 | 36 => 0x00dcd2,
+        _ => 0xffffff,
+    }
+}
+
 pub fn demo(p: u8) -> Profile {
     let mut b = vec![[0u8; 256]; 26];
     b[0][8] = 4;
@@ -118,7 +135,9 @@ pub fn demo(p: u8) -> Profile {
             data[104 + i] = if i == 71 { 6 } else { 1 };
         }
         for n in 0..5 {
-            let c = if i == 9 {
+            let c = if n == 0 {
+                demo_light(i)
+            } else if i == 9 {
                 255
             } else {
                 hsv(

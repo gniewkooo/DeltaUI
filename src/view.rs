@@ -1,6 +1,7 @@
 use crate::i18n::{message, tr};
 use crate::{draw::*, matrix::*, model::*, win::GetKeyState};
 use Act::*;
+mod keycaps;
 const ICONS: [&str; 6] = ["", "cube", "sun", "macro", "snap", "settings"];
 const ASSIGN: [&str; 8] = [
     "restore", "keyboard", "mouse", "macro", "play", "shortcut", "function", "disable",
@@ -19,8 +20,7 @@ const TIPS: [&str; 8] = [
 const PHOTO_PITCH: f32 = 64.;
 const CABLE_HEIGHT: f32 = 306.;
 const FADE: f32 = 40.;
-const CASE_WHITE: Color = 0xe1e6eb;
-const CASE_BASE: Color = 0xd7dce1;
+const CABLE_WHITE: Color = 0xf6f6f4;
 
 fn draw_coil(d: &mut Surface, board: R) {
     let unit = board.w / 19.44;
@@ -33,7 +33,7 @@ fn draw_coil(d: &mut Surface, board: R) {
     let (w, h) = (d.w, d.h);
     // Back of the winding fills gaps between front turns.
     d.round(r(port, board.y - 298. * scale, 430. * scale, 52. * scale),
-            12. * scale, 0x999fa7);
+            12. * scale, 0x868993);
     let pixels = d.pixels();
     let top = board.y - CABLE_HEIGHT * scale;
     let mut strand = |left: f32, right: f32, low: f32, high: f32, turn: Option<i32>| {
@@ -70,10 +70,13 @@ fn draw_coil(d: &mut Surface, board: R) {
                     continue;
                 }
                 let normal = (1. - (dist / radius).powi(2)).max(0.).sqrt();
-                let weave = ((y + x) * 1.26).sin() * ((y - x) * 1.26).cos();
-                let light = 0.13 + 0.72 * normal - 0.16 * x / radius
-                    + 0.10 * t + 0.065 * weave;
-                let color = mix(0xa6aeb8, CASE_WHITE, light);
+                // Two crossing fibres. Reduce the texture below its sampling
+                // limit to avoid stripes in compact windows.
+                let weave = ((y + x) * 0.94).sin() * ((y - x) * 0.94).cos();
+                let fibre = weave * ((scale - 0.26) * 0.20).clamp(0., 0.105);
+                let shade = if turn.is_some() { 0.10 * t } else { 0. };
+                let light = 0.04 + 0.86 * normal - 0.17 * x / radius + shade + fibre;
+                let color = mix(0x9297a1, CABLE_WHITE, light);
                 let p = &mut pixels[(row * w + col) as usize];
                 *p = mix(*p, color, coverage * fade);
             }
@@ -91,114 +94,16 @@ fn draw_coil(d: &mut Surface, board: R) {
           width * scale, height * scale)
     };
     d.shade(plug(20., 19., 43.), 3. * scale, |x, y| {
-        mix(0x9ca5af, CASE_WHITE, 1. - (x - 0.4).abs() * 1.5 - y * 0.24)
+        let rib = 0.07 * (y * 5. * std::f32::consts::TAU).cos();
+        mix(0xa5abb3, CABLE_WHITE, 0.98 - (x - 0.4).abs() * 1.5 - y * 0.24 + rib)
     });
     let mut housing = plug(36., 51., -4.);
     housing.h = board.y.round() - housing.y;
     d.shade(housing, 4. * scale, |x, y| {
         let bevel = (x.min(1. - x).min(y) * 12.).min(1.);
-        mix(0xa3aab3, CASE_WHITE, 0.35 + bevel * 0.6 - x * 0.18 - y * 0.14)
+        let seam = ((y - 0.91) * 12.).max(0.);
+        mix(0xa3aab3, CABLE_WHITE, 0.29 + bevel * 0.74 - x * 0.20 - y * 0.06 - seam * 0.32)
     });
-}
-
-// Round a small triangular core by the same radius on all three sides.
-fn key_arrow(d: &mut Surface, text: R, size: f32, key: usize, color: Color) {
-    let radius = (size * 0.14).max(0.8);
-    let half = size * 0.41 - radius;
-    let cx = text.cx();
-    let cy = text.cy();
-    let bounds = r(cx - size / 2., cy - size / 2., size, size).px();
-    let (w, h) = (d.w, d.h);
-    let pixels = d.pixels();
-    for y in bounds.top.max(0)..bounds.bottom.min(h) {
-        for x in bounds.left.max(0)..bounds.right.min(w) {
-            let dx = x as f32 + 0.5 - cx;
-            let dy = y as f32 + 0.5 - cy;
-            let (u, v) = match key {
-                76 => (dx.abs(), dy),
-                82 => (dy.abs(), -dx),
-                89 => (dy.abs(), dx),
-                _ => (dx.abs(), -dy),
-            };
-            let v = v + half;
-            let t = ((u + 2. * v) / 5.).clamp(0., half);
-            let dist = if u <= half && v >= 2. * u {
-                (v - 2. * half).max(0.)
-            } else {
-                ((u - t).powi(2) + (v - 2. * t).powi(2)).sqrt()
-            };
-            let p = &mut pixels[(y * w + x) as usize];
-            *p = mix(*p, color, radius + 0.5 - dist);
-        }
-    }
-}
-
-// Draw spill on the plate before any caps, so adjacent lights stay underneath.
-fn key_glow(d: &mut Surface, cap: R, color: Color, brightness: f32) {
-    let spread = cap.h * 0.18;
-    let bounds = cap.inset(-spread).px();
-    let (w, h) = (d.w, d.h);
-    let pixels = d.pixels();
-    for y in bounds.top.max(0)..bounds.bottom.min(h) {
-        let dy = ((y as f32 + 0.5 - cap.cy()).abs() - cap.h * 0.43).max(0.);
-        let north = ((cap.bottom() - y as f32 - 0.5) / cap.h).clamp(0., 1.);
-        for x in bounds.left.max(0)..bounds.right.min(w) {
-            let dx = ((x as f32 + 0.5 - cap.cx()).abs() - cap.w * 0.5 + cap.h * 0.07).max(0.);
-            if dx == 0. && dy == 0. {
-                continue;
-            }
-            let fade = (1. - (dx * dx + dy * dy).sqrt() / spread).max(0.);
-            let p = &mut pixels[(y * w + x) as usize];
-            *p = mix(*p, color, brightness * (0.65 + 0.35 * north) * fade * fade);
-        }
-    }
-}
-
-// Align the gaps to whole pixels and smooth only the sloping edges.
-fn key_legend(d: &mut Surface, text: R, font_size: f32, windows: bool, ink: Color) {
-    // Match the visible height of the adjacent lettering, excluding font padding.
-    let size = (font_size * 0.75).round() as i32;
-    let left = (text.cx() - size as f32 * 0.5).round() as i32;
-    let top = (text.cy() - size as f32 * 0.5).round() as i32;
-    let gap = (size / 8).max(1);
-    let split = (size - gap) / 2;
-    let (w, h) = (d.w, d.h);
-    let pixels = d.pixels();
-    for y in top.max(0)..(top + size).min(h) {
-        for x in left.max(0)..(left + size).min(w) {
-            let (i, j) = (x - left, y - top);
-            let coverage = if windows {
-                let seam = ((size - gap) * 4 + 4) / 9;
-                if (seam..seam + gap).contains(&i) || (split..split + gap).contains(&j) {
-                    continue;
-                }
-                let inset = (size as f32 - i as f32 - 0.5) * 0.115;
-                ((j.min(size - 1 - j) + 1) as f32 - inset).clamp(0., 1.)
-            } else {
-                // Open menu outline, two rows and a pointer aimed up-left.
-                let mut hits = 0;
-                for sy in 0..4 {
-                    for sx in 0..4 {
-                        let scale = 9. / size as f32;
-                        let u = (i as f32 + (sx as f32 + 0.5) / 4.) * scale;
-                        let v = (j as f32 + (sy as f32 + 0.5) / 4.) * scale;
-                        let menu = u < 1.15 || (v < 1.15 && u < 7.)
-                            || (u >= 5.85 && u < 7. && v < 2.25)
-                            || (u < 5.8 && v >= 7.85)
-                            || (u < 4. && ((2.65..3.75).contains(&v) || (5.2..6.3).contains(&v)));
-                        let tip = u - 5.;
-                        let dy = v - 3.;
-                        let pointer = dy >= tip * 0.19 && tip >= dy * 0.19
-                            && (tip + dy <= 3.6 || ((tip - dy).abs() <= 0.95 && tip + dy <= 7.));
-                        hits += (menu || pointer) as u32;
-                    }
-                }
-                hits as f32 / 16.
-            };
-            let pixel = &mut pixels[(y * w + x) as usize];
-            *pixel = mix(*pixel, ink, coverage);
-        }
-    }
 }
 
 fn symbol(d: &mut Surface, b: R, name: &str, c: Color) {
@@ -635,15 +540,18 @@ impl App {
         let b = to_layer(board);
         let pitch = board.w / 19.44;
         let unit = pitch * 2.;
-        d.shade(b, unit * 0.78, |x, y| {
-            let e = (x.min(1. - x) * 19.44).min(y.min(1. - y) * 7.48);
-            mix(CASE_BASE, CASE_WHITE, (0.28 - e) * 2.5)
-        });
         let cfg = &self.profile.blocks[0];
         let effect = cfg[9] as usize;
         let brightness = self.brightness_percent[effect] as f32 / 100.;
         let multicolor = effect != 14 && cfg[38 + effect] == 8;
         let rgb_keyboard = self.rgb_keyboard();
+        // Match the two exposures without pulsing the plastic during RGB effects.
+        let exposure = if multicolor || KEYS.iter().any(|k| rgb_keyboard[k.id] != 0) {
+            brightness
+        } else {
+            0.
+        };
+        keycaps::case(d, b, unit, exposure);
         let phase = self.rgb_phase;
         let speed = cfg[24 + effect].clamp(1, 5);
         let animated = phase.is_some() && self.rgb_animates();
@@ -657,51 +565,25 @@ impl App {
             let cap = to_layer(hit_rect);
             let pressed = self.held[k.id]
                 || (!mini && self.pressed == Some((Key(k.id), hit_rect)));
-            let rgb = if animated && multicolor { 0 } else if multicolor {
-                crate::lighting::preview_rgb(hue((k.x + k.w * 0.5) / 18.25 + 0.72))
-            } else {
-                rgb_keyboard[k.id]
-            };
-            let (rgb, intensity) = if animated {
-                let position = (k.x + k.w * 0.5) / 18.25;
+            let position = (k.x + k.w * 0.5) / 18.25;
+            let (shift, intensity) = if animated {
                 let seconds = phase.unwrap_or_default();
                 let age = self.key_pulse[k.id].map(|start| start.elapsed().as_secs_f32());
-                let (shift, level) = crate::lighting::effect_sample(
+                crate::lighting::effect_sample(
                     effect, position, k.y / 6., k.id,
                     seconds * (5 - speed) as f32 * 0.25, age,
-                );
-                let rgb = if multicolor {
-                    crate::lighting::preview_rgb(hue(position + 0.72 + shift))
-                } else {
-                    rgb
-                };
-                (rgb, level)
+                )
             } else {
-                (rgb, 1.)
+                (0., 1.)
+            };
+            let i = k.id;
+            let rgb = if multicolor {
+                crate::lighting::preview_rgb(hue(position + 0.72 + shift))
+            } else {
+                rgb_keyboard[i]
             };
             let light = if rgb == 0 || pressed { 0. } else { brightness * intensity };
-            if light > 0. {
-                key_glow(d, cap, rgb, light);
-            }
-            (k, cap, hit_rect, rgb, light, pressed)
-        });
-        let legend_min_pitch = if mini { 11. } else { 16. };
-        for (k, cap, hit_rect, rgb, light, pressed) in caps {
-            let i = k.id;
-            let white =
-                k.w > 1. && i != 29 || k.x > 15. || i == 0 || k.y == 0. && k.x > 6. && k.x < 11.;
-            d.shade(cap, unit * 0.085, |x, y| {
-                let center = 1. - (2. * x - 1.).abs();
-                mix(0x383838, rgb, light * (0.73 + (1. - y) * 0.26 + center * 0.12))
-            });
-            let mut inside = cap.inset((unit * 0.037).round().max(1.));
-            if pressed {
-                inside.y += unit * 0.10;
-                inside.h -= unit * 0.10;
-            }
-            let base = if pressed { 0x90939a } else if white { CASE_WHITE } else { 0xcacaca };
-            let ink = if animated { mix(0x48484a, rgb, light) }
-                else if light > 0. { rgb } else { 0x48484a };
+            let mut border = None;
             if !mini {
                 let paired = self.page == 4
                     && CODES[i] != 0
@@ -717,77 +599,22 @@ impl App {
                             .as_ref()
                             .map_or(self.selected == Some(i), |keys| keys[i]);
                 if !pressed && (selected || paired) {
-                    let border = if selected {
-                        ui.accent
-                    } else {
-                        0x248461
-                    };
-                    d.round(inside, unit * 0.10, border);
-                    inside = inside.inset((unit * 0.045).round().max(1.));
+                    border = Some(if selected { ui.accent } else { 0x248461 });
                 }
                 if register_keys {
                     self.hit(hit_rect, Key(i), if multicolor { "" } else { LABELS[i] });
                 }
             }
-            // Neutral bevel, measured in pixels so wide caps have the same edges.
-            d.shade(inside, unit * 0.10, |x, y| {
-                let edge = (x.min(1. - x) * inside.w).min(y.min(1. - y) * inside.h);
-                let shadow = (1. - edge / (unit * 0.095)).max(0.);
-                mix(base, 0x333333, 0.14 * shadow * shadow)
-            });
-            let label = match i {
-                1 => "\u{60} ~",
-                7 => "1 !",
-                13 => "2 @",
-                19 => "3 #",
-                25 => "4 $",
-                31 => "5 %",
-                37 => "6 ^",
-                43 => "7 &",
-                49 => "8 *",
-                55 => "9 (",
-                61 => "0 )",
-                67 => "- _",
-                73 => "= +",
-                68 => "[ {",
-                74 => "] }",
-                80 => "\\ |",
-                63 => "; :",
-                69 => "' \"",
-                52 => ", <",
-                58 => ". >",
-                64 => "/ ?",
-                5 | 70 => "Shift",
-                11 | 83 => "Ctrl",
-                23 | 65 => "Alt",
-                _ => LABELS[i],
-            };
-            let text = r(cap.x, cap.y + unit * if pressed { 0.205 } else { 0.105 }, cap.w, unit * 0.43);
-            if pitch >= legend_min_pitch {
-                let font_size = (unit * 0.28).max(10.);
-                match i {
-                    17 => key_legend(d, text, font_size, true, ink),
-                    76 | 82 | 89 | 95 => key_arrow(d, text, font_size, i, ink),
-                    29 | 79 => {
-                        let half = unit * if i == 29 { 0.3 } else { 0.17 };
-                        let x = text.cx() - half;
-                        let y = text.cy().floor() + 0.5;
-                        let stroke = (unit * 0.035).max(1.);
-                        d.line(x, y, x + half * 2., y, stroke, ink);
-                        if i == 79 {
-                            for sign in [-1., 1.] {
-                                d.line(x, y, x + half * 0.42, y + sign * half * 0.29, stroke, ink);
-                            }
-                        }
-                    }
-                    _ => d.write(text, label, font_size, ink, true, 700),
-                }
-            } else if !mini || i != 29 {
-                d.fill(
-                    r(text.cx() - unit * 0.11, text.cy(), unit * 0.22, 1.),
-                    ink,
-                )
-            }
+            keycaps::Keycap { id: i, cap, row: k.y, rgb, light, pressed, border }
+        });
+        for key in &caps {
+            key.well(d);
+        }
+        for key in &caps {
+            key.spill(d);
+        }
+        for key in &caps {
+            key.draw(d, exposure);
         }
         let caps_lock = unsafe { GetKeyState(0x14) } & 1 != 0;
         let scroll_lock = unsafe { GetKeyState(0x91) } & 1 != 0;
@@ -796,13 +623,13 @@ impl App {
             let bar = r(
                 b.x + 1.88 * unit,
                 b.y + (0.73 + j as f32 * 0.33) * unit,
-                unit * 0.46,
-                unit * 0.115,
+                unit * 0.43,
+                unit * 0.103,
             );
             if active {
                 d.round(bar.inset(-unit * 0.043), unit * 0.1, 0x7dc7ef)
             }
-            d.round(bar, unit * 0.08, if active { 0xb3e7ff } else { 0x747474 });
+            d.round(bar, unit * 0.08, if active { 0xb3e7ff } else { 0x383538 });
         }
     }
     pub fn render(&mut self, d: &mut Surface) {

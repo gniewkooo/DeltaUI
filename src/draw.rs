@@ -376,11 +376,20 @@ impl Surface {
     }
 
     pub fn write(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, weight: i32) {
+        self.write_literal(b, crate::i18n::tr(s), size, c, center, weight);
+    }
+
+    // Keep printed keyboard legends (e.g. Home) independent of the UI language.
+    pub fn key_text(&mut self, b: R, s: &str, size: f32, c: Color) {
+        self.write_literal(b, s, size, c, true, 700);
+    }
+
+    fn write_literal(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, weight: i32) {
         if s.is_empty() || b.w < 2. {
             return;
         }
         let font = self.font(size, weight);
-        let text = wide(crate::i18n::tr(s));
+        let text = wide(s);
         let mut q = b.px();
         unsafe {
             SelectObject(self.dc, font);
