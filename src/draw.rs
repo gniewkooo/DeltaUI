@@ -90,6 +90,7 @@ pub struct Surface {
     pub dc: H,
     pub ui: crate::theme::Palette,
     pub overflow: Vec<OverflowText>,
+    pub board_layers: [Option<Box<Surface>>; 2],
     pub w: i32,
     pub h: i32,
     bmp: H,
@@ -125,6 +126,7 @@ impl Surface {
                 dc,
                 ui: crate::theme::Appearance::default().palette(),
                 overflow: Vec::new(),
+                board_layers: [None, None],
                 w,
                 h,
                 bmp,
@@ -163,6 +165,25 @@ impl Surface {
     pub fn pixels(&mut self) -> &mut [u32] {
         self.flush();
         unsafe { std::slice::from_raw_parts_mut(self.bits, (self.w * self.h) as usize) }
+    }
+    pub fn resolve_board(&mut self, bounds: Rect, layer: &mut Surface) {
+        let w = self.w as usize;
+        let stride = layer.w as usize;
+        let source = layer.pixels();
+        let pixels = self.pixels();
+        for y in bounds.top..bounds.bottom {
+            for x in bounds.left..bounds.right {
+                let top = 2 * ((y - bounds.top) as usize * stride + (x - bounds.left) as usize);
+                let a = source[top];
+                let b = source[top + 1];
+                let c = source[top + stride];
+                let d = source[top + stride + 1];
+                // Sum channels separately to keep the four samples from carrying into one another.
+                let rb = ((a & 0xff00ff) + (b & 0xff00ff) + (c & 0xff00ff) + (d & 0xff00ff) + 0x020002) >> 2;
+                let g = ((a & 0xff00) + (b & 0xff00) + (c & 0xff00) + (d & 0xff00) + 0x0200) >> 2;
+                pixels[y as usize * w + x as usize] = (rb & 0xff00ff) | (g & 0xff00);
+            }
+        }
     }
     pub fn fill(&mut self, b: R, c: Color) {
         let q = b.px();
@@ -338,14 +359,12 @@ impl Surface {
                     1,
                     0,
                     0,
-                    5,
+                    if weight == 700 { 4 } else { 5 },
                     0,
                     wide(if weight == 1 {
                         "Segoe MDL2 Assets"
                     } else if weight == 2 {
                         "Consolas"
-                    } else if weight == 700 {
-                        "SF Pro Rounded"
                     } else if weight == 600 {
                         "Segoe UI Semibold"
                     } else {

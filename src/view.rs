@@ -19,6 +19,8 @@ const TIPS: [&str; 8] = [
 const PHOTO_PITCH: f32 = 64.;
 const CABLE_HEIGHT: f32 = 306.;
 const FADE: f32 = 40.;
+const CASE_WHITE: Color = 0xe1e6eb;
+const CASE_BASE: Color = 0xd7dce1;
 
 fn draw_coil(d: &mut Surface, board: R) {
     let unit = board.w / 19.44;
@@ -31,7 +33,7 @@ fn draw_coil(d: &mut Surface, board: R) {
     let (w, h) = (d.w, d.h);
     // Back of the winding fills gaps between front turns.
     d.round(r(port, board.y - 298. * scale, 430. * scale, 52. * scale),
-            12. * scale, 0x767981);
+            12. * scale, 0x999fa7);
     let pixels = d.pixels();
     let top = board.y - CABLE_HEIGHT * scale;
     let mut strand = |left: f32, right: f32, low: f32, high: f32, turn: Option<i32>| {
@@ -71,7 +73,7 @@ fn draw_coil(d: &mut Surface, board: R) {
                 let weave = ((y + x) * 1.26).sin() * ((y - x) * 1.26).cos();
                 let light = 0.13 + 0.72 * normal - 0.16 * x / radius
                     + 0.10 * t + 0.065 * weave;
-                let color = mix(0x747981, 0xfafafa, light);
+                let color = mix(0xa6aeb8, CASE_WHITE, light);
                 let p = &mut pixels[(row * w + col) as usize];
                 *p = mix(*p, color, coverage * fade);
             }
@@ -89,11 +91,13 @@ fn draw_coil(d: &mut Surface, board: R) {
           width * scale, height * scale)
     };
     d.shade(plug(20., 19., 43.), 3. * scale, |x, y| {
-        mix(0x898e97, 0xe9ebee, 1. - (x - 0.4).abs() * 1.5 - y * 0.24)
+        mix(0x9ca5af, CASE_WHITE, 1. - (x - 0.4).abs() * 1.5 - y * 0.24)
     });
-    d.shade(plug(36., 51., -4.), 4. * scale, |x, y| {
+    let mut housing = plug(36., 51., -4.);
+    housing.h = board.y.round() - housing.y;
+    d.shade(housing, 4. * scale, |x, y| {
         let bevel = (x.min(1. - x).min(y) * 12.).min(1.);
-        mix(0x999fa8, 0xf6f7fa, 0.35 + bevel * 0.6 - x * 0.18 - y * 0.14)
+        mix(0xa3aab3, CASE_WHITE, 0.35 + bevel * 0.6 - x * 0.18 - y * 0.14)
     });
 }
 
@@ -583,11 +587,57 @@ impl App {
         self.hit(b, Num(n), "Type a number");
     }
     fn board(&mut self, d: &mut Surface, b: R, mini: bool, register_keys: bool) {
+        let mut bounds = b.px();
+        bounds.left = bounds.left.max(0);
+        bounds.top = bounds.top.max(0);
+        bounds.right = bounds.right.min(d.w);
+        bounds.bottom = bounds.bottom.min(d.h);
+        let width = 2 * (bounds.right - bounds.left);
+        let height = 2 * (bounds.bottom - bounds.top);
+        if width <= 0 || height <= 0 {
+            return;
+        }
+
+        let slot = usize::from(mini);
         let ui = d.ui;
-        let unit = b.w / 19.44;
+        let mut layer = d.board_layers[slot]
+            .take()
+            .filter(|layer| (layer.w, layer.h) == (width, height))
+            .unwrap_or_else(|| Box::new(Surface::new(width, height)));
+        layer.ui = ui;
+        layer.fill(
+            r(0., 0., width as f32, height as f32),
+            if mini { ui.rail } else { ui.bg },
+        );
+        self.draw_board(
+            &mut layer,
+            b,
+            bounds.left as f32,
+            bounds.top as f32,
+            mini,
+            register_keys,
+        );
+        d.resolve_board(bounds, &mut layer);
+        d.board_layers[slot] = Some(layer);
+    }
+
+    fn draw_board(
+        &mut self,
+        d: &mut Surface,
+        board: R,
+        left: f32,
+        top: f32,
+        mini: bool,
+        register_keys: bool,
+    ) {
+        let to_layer = |b: R| r((b.x - left) * 2., (b.y - top) * 2., b.w * 2., b.h * 2.);
+        let ui = d.ui;
+        let b = to_layer(board);
+        let pitch = board.w / 19.44;
+        let unit = pitch * 2.;
         d.shade(b, unit * 0.78, |x, y| {
             let e = (x.min(1. - x) * 19.44).min(y.min(1. - y) * 7.48);
-            mix(0xd7dce1, 0xe1e6eb, (0.28 - e) * 2.5)
+            mix(CASE_BASE, CASE_WHITE, (0.28 - e) * 2.5)
         });
         let cfg = &self.profile.blocks[0];
         let effect = cfg[9] as usize;
@@ -598,14 +648,15 @@ impl App {
         let speed = cfg[24 + effect].clamp(1, 5);
         let animated = phase.is_some() && self.rgb_animates();
         let caps = KEYS.map(|k| {
-            let cap = r(
-                b.x + (0.62 + k.x) * unit,
-                b.y + (0.61 + k.y) * unit,
-                k.w * unit,
-                unit,
+            let hit_rect = r(
+                board.x + (0.62 + k.x) * pitch,
+                board.y + (0.61 + k.y) * pitch,
+                k.w * pitch,
+                pitch,
             );
+            let cap = to_layer(hit_rect);
             let pressed = self.held[k.id]
-                || (!mini && self.pressed == Some((Key(k.id), cap)));
+                || (!mini && self.pressed == Some((Key(k.id), hit_rect)));
             let rgb = if animated && multicolor { 0 } else if multicolor {
                 crate::lighting::preview_rgb(hue((k.x + k.w * 0.5) / 18.25 + 0.72))
             } else {
@@ -632,9 +683,10 @@ impl App {
             if light > 0. {
                 key_glow(d, cap, rgb, light);
             }
-            (k, cap, rgb, light, pressed)
+            (k, cap, hit_rect, rgb, light, pressed)
         });
-        for (k, cap, rgb, light, pressed) in caps {
+        let legend_min_pitch = if mini { 11. } else { 16. };
+        for (k, cap, hit_rect, rgb, light, pressed) in caps {
             let i = k.id;
             let white =
                 k.w > 1. && i != 29 || k.x > 15. || i == 0 || k.y == 0. && k.x > 6. && k.x < 11.;
@@ -647,7 +699,7 @@ impl App {
                 inside.y += unit * 0.10;
                 inside.h -= unit * 0.10;
             }
-            let base = if pressed { 0x90939a } else if white { 0xe1e6eb } else { 0xcacaca };
+            let base = if pressed { 0x90939a } else if white { CASE_WHITE } else { 0xcacaca };
             let ink = if animated { mix(0x48484a, rgb, light) }
                 else if light > 0. { rgb } else { 0x48484a };
             if !mini {
@@ -674,7 +726,7 @@ impl App {
                     inside = inside.inset((unit * 0.045).round().max(1.));
                 }
                 if register_keys {
-                    self.hit(cap, Key(i), if multicolor { "" } else { LABELS[i] });
+                    self.hit(hit_rect, Key(i), if multicolor { "" } else { LABELS[i] });
                 }
             }
             // Neutral bevel, measured in pixels so wide caps have the same edges.
@@ -711,8 +763,8 @@ impl App {
                 _ => LABELS[i],
             };
             let text = r(cap.x, cap.y + unit * if pressed { 0.205 } else { 0.105 }, cap.w, unit * 0.43);
-            if unit >= 16. {
-                let font_size = (unit * 0.24).round().max(6.);
+            if pitch >= legend_min_pitch {
+                let font_size = (unit * 0.28).max(10.);
                 match i {
                     17 => key_legend(d, text, font_size, true, ink),
                     76 | 82 | 89 | 95 => key_arrow(d, text, font_size, i, ink),
@@ -1034,13 +1086,10 @@ impl App {
     }
 
     pub fn render_rgb_frame(&mut self, d: &mut Surface) {
-        let ui = d.ui;
         if self.mini_board.w > 0. {
-            d.fill(self.mini_board, ui.rail);
             self.board(d, self.mini_board, true, false);
         }
         if self.board_bounds.w > 0. {
-            d.fill(self.board_bounds, ui.bg);
             self.board(d, self.board_bounds, false, false);
             self.draw_feedback(d, true);
         }
