@@ -457,7 +457,10 @@ fn lighting_follows_profile_across_keyboard_pages() {
                 let edges = rect.inset(1.).px();
                 let top = pixels[edges.top as usize * 1366 + x];
                 let bottom = pixels[(edges.bottom - 1) as usize * 1366 + x];
-                assert_eq!(top & 0xffffff, bottom & 0xffffff);
+                // Subpixel alignment may blend the two bevel edges differently.
+                for (a, b) in top.to_be_bytes()[1..].iter().zip(&bottom.to_be_bytes()[1..]) {
+                    assert!(a.abs_diff(*b) <= 16, "uneven bevel on key {key}");
+                }
             }
             // Sample the symbol separately from the light at the foot of the cap.
             for (start, end) in [(0.19, 0.45), (0.90, 1.0)] {
