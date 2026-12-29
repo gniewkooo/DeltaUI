@@ -1,0 +1,29 @@
+name: Dołącz DeltaUI.exe do wydania v1.0.1
+
+on:
+  push:
+    branches:
+      - wydanie/deltaui-1.0.1-x64
+    paths:
+      - .github/workflows/attach-deltaui-1.0.1.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  attach:
+    if: github.repository == 'gniewkooo/DeltaUI' && github.ref == 'refs/heads/wydanie/deltaui-1.0.1-x64'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Sprawdź plik i dołącz go do wydania
+        shell: bash
+        run: |
+          sha256sum --check docs/releases/deltaui-1.0.1-x64/SHA256SUMS.txt
+          cp docs/releases/deltaui-1.0.1-x64/SHA256SUMS.txt DeltaUI.exe.sha256
+          gh release upload v1.0.1 DeltaUI.exe DeltaUI.exe.sha256 --repo "$GITHUB_REPOSITORY"
