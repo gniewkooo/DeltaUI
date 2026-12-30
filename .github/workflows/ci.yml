@@ -36,3 +36,32 @@ jobs:
           $env:DELTA_VSDEV = Join-Path $installation 'Common7\Tools\VsDevCmd.bat'
           cmd.exe /d /c 'call "%DELTA_VSDEV%" -arch=x64 -host_arch=x64 && call build-installer.cmd'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Check Windows binaries before sharing the test build
+        if: matrix.features == '' && github.event_name == 'push'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $scanner = Join-Path $env:ProgramFiles 'Windows Defender\MpCmdRun.exe'
+          if (-not (Get-MpComputerStatus).AntivirusEnabled) { throw 'Microsoft Defender is inactive.' }
+          if (-not (Test-Path $scanner)) { throw 'Microsoft Defender is unavailable.' }
+          $paths = 'bin/DeltaUI.exe', 'bin/DeltaUI-Setup.exe'
+          foreach ($path in $paths) {
+            $file = (Resolve-Path $path).Path
+            $before = (Get-FileHash $file -Algorithm SHA256).Hash
+            & $scanner -Scan -ScanType 3 -File $file
+            if ($LASTEXITCODE -ne 0) { throw "Defender scan failed for $file" }
+            if ($before -ne (Get-FileHash $file -Algorithm SHA256).Hash) { throw "Changed during scan: $file" }
+          }
+          $paths | ForEach-Object {
+            "$((Get-FileHash $_ -Algorithm SHA256).Hash.ToLowerInvariant())  $(Split-Path $_ -Leaf)"
+          } | Set-Content bin/SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        if: matrix.features == '' && github.event_name == 'push'
+        with:
+          name: DeltaUI-Windows-x64
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            bin/DeltaUI.exe
+            bin/DeltaUI-Setup.exe
+            bin/SHA256SUMS.txt

@@ -11,6 +11,9 @@
 
 ### Interfejs i podgląd klawiatury
 
+- W Oświetleniu dodano wymianę nakładek z historią zmian i zapisem dla modelu klawiatury. Oba podglądy pokazują zapisany zestaw.
+- Napisy na klawiszach korzystają z osadzonego kroju Outfit SemiBold. Przyciemniono szary plastik, zmniejszono strzałki i wyostrzono ich narożniki.
+
 - Systemowy pasek tytułu odświeża się po zmianie motywu. Na Windows 11 przejmuje także tło i kolor tekstu z aktywnej palety.
 
 - Dodano jasny motyw oraz pastelowe palety dla obu motywów. Własny kolor można wybrać w systemowym selektorze Windows. Wygląd interfejsu jest zapamiętywany na koncie Windows.

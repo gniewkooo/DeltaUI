@@ -1,10 +1,12 @@
 #![cfg_attr(not(test), windows_subsystem = "windows")]
+mod cap_editor;
 mod draw;
 mod editor;
 mod hid;
 mod i18n;
 mod input;
 mod keyboards;
+mod keycaps;
 mod lighting;
 mod matrix;
 mod model;
@@ -66,8 +68,13 @@ impl Window {
 
     fn rgb_running(&self) -> bool {
         let a = &self.app;
-        a.rgb_animates() && a.popup.is_none() && a.tip.is_none()
-            && a.drag.is_none() && a.selection_drag.is_none()
+        a.rgb_animates()
+            && !a.caps.animated()
+            && a.caps.drag.is_none()
+            && a.popup.is_none()
+            && a.tip.is_none()
+            && a.drag.is_none()
+            && a.selection_drag.is_none()
             && (a.board_bounds.w > 0. || a.mini_board.w > 0.)
     }
 
@@ -98,7 +105,9 @@ impl Window {
             let changed = self.view.is_some_and(|last| last != next);
             self.view = Some(next);
             a.render(&mut self.base);
-            if changed {
+            if a.caps.active() {
+                self.reveal = None;
+            } else if changed {
                 self.reveal = Some(Instant::now());
             }
         } else if rgb_frame {
@@ -318,7 +327,10 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 window.paint(dc, paint.area, b.right, b.bottom);
                 EndPaint(h, &paint);
                 // WM_TIMER has lower priority than input and posted worker results.
-                if window.reveal.is_some() || window.app.popup.as_ref().is_some_and(Popup::animated) {
+                if window.app.caps.animated()
+                    || window.reveal.is_some()
+                    || window.app.popup.as_ref().is_some_and(Popup::animated)
+                {
                     SetTimer(h, FRAME_TIMER, 16, 0);
                 }
                 if window.rgb_running() && IsIconic(h) == 0 {
@@ -340,7 +352,10 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             }
             0x113 if w == FRAME_TIMER => {
                 KillTimer(h, FRAME_TIMER);
-                if window.reveal.is_some() {
+                if a.caps.animated() {
+                    a.dirty = true;
+                    refresh(a);
+                } else if window.reveal.is_some() {
                     InvalidateRect(h, &a.inspector.px(), 0);
                 } else if a.popup.as_ref().is_some_and(Popup::animated) {
                     refresh(a);
@@ -355,6 +370,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 a.dirty = true;
             }
             5 => {
+                a.cap_pointer(None);
                 a.hover = None;
                 a.hover_rect = None;
                 a.tip = None;
@@ -370,6 +386,13 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             7 => a.dirty = true,
             8 => a.lost_focus(),
             16 => {
+                if a.caps.open && (a.caps.changed() || a.caps.drag.is_some()) {
+                    a.cap_pointer(None);
+                    a.caps.confirm = a.caps.changed();
+                    a.dirty = true;
+                    refresh(a);
+                    return 0;
+                }
                 if a.pending.is_some() {
                     a.note("Wait for USB communication to finish.", false);
                     refresh(a);
@@ -397,11 +420,16 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 if GetKeyState(1) >= 0 {
                     a.pressed = None;
                 }
-                if a.pressed.is_some() || a.drag.is_some() || a.selection_drag.is_some() {
+                if a.caps.drag.is_some()
+                    || a.pressed.is_some()
+                    || a.drag.is_some()
+                    || a.selection_drag.is_some()
+                {
                     SetCapture(h);
                 }
             }
             0x202 => {
+                a.cap_pointer(Some((x, y)));
                 a.dirty |= a.pressed.take().is_some();
                 if a.selection_drag.is_some() {
                     a.drag_to(x, y);
@@ -411,6 +439,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 ReleaseCapture();
             }
             0x215 => {
+                a.cap_pointer(None);
                 a.dirty |= a.pressed.take().is_some();
                 a.end_selection();
                 a.drag = None;
@@ -424,7 +453,10 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 a.dirty = true;
             }
             0x200 => {
-                if a.drag.is_some() || a.selection_drag.is_some() {
+                if let Some(drag) = &mut a.caps.drag {
+                    drag.pointer = (x, y);
+                    a.dirty = true;
+                } else if a.drag.is_some() || a.selection_drag.is_some() {
                     a.drag_to(x, y)
                 } else if let Some(p) = a.popup.as_mut().filter(|p| !p.closing) {
                     if let Some(n) = p.row_at(x, y) {
@@ -455,7 +487,11 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             }
             0x113 if w == 1 => {
                 KillTimer(h, 1);
-                if a.popup.is_none() && a.drag.is_none() && a.selection_drag.is_none() {
+                if a.caps.drag.is_none()
+                    && a.popup.is_none()
+                    && a.drag.is_none()
+                    && a.selection_drag.is_none()
+                {
                     a.tip = a
                         .hits
                         .iter()
@@ -474,7 +510,11 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                     PostMessageW(h, 16, 0, 0);
                     return 0;
                 }
+                let dragging = a.caps.drag.is_some();
                 let handled = a.keyboard(w, l, msg == 0x100 || msg == 0x104);
+                if dragging && a.caps.drag.is_none() {
+                    ReleaseCapture();
+                }
                 refresh(a);
                 if !handled && msg >= 0x104 {
                     drop(state);

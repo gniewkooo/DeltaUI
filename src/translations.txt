@@ -203,3 +203,22 @@ Sky blue|Błękitny|Himmelblau|Bleu ciel|Небесно-голубой|Azul ciel
 Peach|Brzoskwiniowy|Pfirsich|Pêche|Персиковый|Melocotón
 Custom color|Własny kolor|Eigene Farbe|Couleur personnalisée|Свой цвет|Color personalizado
 Choose color…|Wybierz kolor…|Farbe auswählen…|Choisir une couleur…|Выбрать цвет…|Elegir color…
+Change keycap|Zmień nakładkę klawisza|Tastenkappe wechseln|Changer de touche|Заменить колпачок|Cambiar tecla
+Replace keycap|Wymień klawisz|Tastenkappe wechseln|Changer de touche|Смена колпачка|Cambiar tecla
+Undo|Cofnij|Rückgängig|Annuler|Отменить|Deshacer
+Redo|Ponów|Wiederholen|Rétablir|Повторить|Rehacer
+Discard changes|Odrzuć zmiany|Verwerfen|Abandonner|Отбросить|Descartar
+Continue editing|Kontynuuj edycję|Weiter bearbeiten|Continuer|Продолжить|Seguir editando
+Save keycap changes?|Zapisać zmiany nakładek?|Tastenkappen speichern?|Enregistrer les touches ?|Сохранить изменения?|¿Guardar los cambios?
+Fit the missing keycaps|Uzupełnij nakładki|Fehlende Tastenkappen einsetzen|Touches à installer|Установите колпачки|Coloca las teclas
+Could not save keycaps|Nie udało się zapisać nakładek|Speichern fehlgeschlagen|Échec de l’enregistrement|Ошибка сохранения|Error al guardar
+White Escape|Biały Escape|Weißes Escape|Échap blanc|Белый Escape|Escape blanco
+Red Escape|Czerwony Escape|Rotes Escape|Échap rouge|Красный Escape|Escape rojo
+White Shift|Biały Shift|Weißes Shift|Maj blanc|Белый Shift|Shift blanco
+Grey Shift|Szary Shift|Graues Shift|Maj gris|Серый Shift|Shift gris
+White Enter|Biały Enter|Weißes Enter|Entrée blanche|Белый Enter|Enter blanco
+Grey Enter|Szary Enter|Graues Enter|Entrée grise|Серый Enter|Enter gris
+Grey spacebar|Szara spacja|Graue Leertaste|Espace grise|Серый пробел|Espacio gris
+White spacebar|Biała spacja|Weiße Leertaste|Espace blanche|Белый пробел|Espacio blanco
+Left Shift|Lewy Shift|Linke Umschalttaste|Maj gauche|Левый Shift|Mayús izq.
+Space|Spacja|Leertaste|Espace|Пробел|Espacio

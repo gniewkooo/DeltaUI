@@ -63,6 +63,7 @@ jobs:
           Copy-Item (Join-Path $rustDoc 'licenses') $notices -Recurse
           $nsis = Join-Path ([Environment]::GetFolderPath('ProgramFilesX86')) NSIS
           Copy-Item (Join-Path $nsis 'COPYING') (Join-Path $notices 'NSIS-COPYING.txt')
+          Copy-Item assets/fonts/OFL.txt (Join-Path $notices 'DeltaUI-Legends-OFL.txt')
           Copy-Item bin/DeltaUI-Setup.exe (Join-Path $assets "DeltaUI-$version-x64-Setup.exe")
           Compress-Archive -Path "$notices/*" -DestinationPath (Join-Path $assets "DeltaUI-$version-ThirdPartyNotices.zip")
           $files = Get-ChildItem $assets -File | Sort-Object Name

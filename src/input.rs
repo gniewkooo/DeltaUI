@@ -289,6 +289,12 @@ impl App {
         self.update_events();
     }
     pub fn enabled_action(&self, a: Act) -> bool {
+        if let Caps(cmd) = a {
+            return self.pending.is_none() && self.recording.is_none() && self.caps.enabled(cmd);
+        }
+        if self.caps.active() {
+            return false;
+        }
         (self.recording.is_none() || a == Stop)
             && (self.pending.is_none() || matches!(a, Page(_) | OpenRelease))
             && match a {
@@ -309,6 +315,7 @@ impl App {
         let p = self.profile.p;
         let e = self.profile.blocks[0][9] as usize;
         match a {
+            Caps(cmd) => self.cap_command(cmd, x, y),
             Page(i) => {
                 if i == 5 && self.page != 5 {
                     self.page_before_settings = self.page;
@@ -625,7 +632,8 @@ impl App {
                 self.key_pulse[i] = Some(Instant::now());
             }
         }
-        if self.page == 2
+        if !self.caps.active()
+            && self.page == 2
             && self.profile.blocks[0][9] == 14
             && self.pending.is_none()
             && self.recording.is_none()
@@ -666,6 +674,12 @@ impl App {
         }
     }
     pub fn wheel(&mut self, delta: i32) {
+        if self.caps.open {
+            self.caps.scroll_by(delta);
+            self.tip = None;
+            self.dirty = true;
+            return;
+        }
         if let Some(p) = self.popup.as_mut().filter(|p| !p.closing) {
             p.top = p
                 .top
@@ -677,6 +691,7 @@ impl App {
         }
     }
     pub fn lost_focus(&mut self) {
+        self.cap_pointer(None);
         self.popup = None;
         self.drag = None;
         self.end_selection();
@@ -720,7 +735,14 @@ impl App {
             }
             return true;
         }
-        if down && vk == 83 && unsafe { GetKeyState(17) } < 0 {
+        if down && self.caps.active() {
+            let ctrl = unsafe { GetKeyState(17) < 0 && GetKeyState(18) >= 0 };
+            let shift = unsafe { GetKeyState(16) < 0 };
+            if self.cap_shortcut(vk, ctrl, shift) {
+                return true;
+            }
+        }
+        if !self.caps.active() && down && vk == 83 && unsafe { GetKeyState(17) } < 0 {
             self.commit_input();
             self.save();
             return true;

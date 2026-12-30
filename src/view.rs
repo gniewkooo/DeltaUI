@@ -1,3 +1,6 @@
+mod caps;
+use crate::cap_editor::{blend, Command};
+use crate::keycaps::{Cap, MOUNTS, SUPPORTED};
 use crate::i18n::{message, tr};
 use crate::{draw::*, matrix::*, model::*, win::GetKeyState};
 use Act::*;
@@ -101,34 +104,34 @@ fn draw_coil(d: &mut Surface, board: R) {
     });
 }
 
-// Round a small triangular core by the same radius on all three sides.
-fn key_arrow(d: &mut Surface, text: R, size: f32, key: usize, color: Color) {
-    let radius = (size * 0.14).max(0.8);
-    let half = size * 0.41 - radius;
-    let cx = text.cx();
-    let cy = text.cy();
-    let bounds = r(cx - size / 2., cy - size / 2., size, size).px();
+fn legend_size(u: f32) -> f32 {
+    (u * 0.245).max(5.).min(u * 0.31)
+}
+
+// Filled, straight-sided triangles measured relative to key pitch.
+fn key_arrow(d: &mut Surface, text: R, unit: f32, key: usize, ink: Color) {
+    let width = (unit * if key == 79 { 0.078 } else { 0.12 }).max(4.);
+    let height = 0.90 * width;
+    let (cx, cy) = (text.cx(), text.cy());
+    let bounds = r(cx - width / 2., cy - width / 2., width, width)
+        .inset(-0.5)
+        .px();
     let (w, h) = (d.w, d.h);
     let pixels = d.pixels();
     for y in bounds.top.max(0)..bounds.bottom.min(h) {
         for x in bounds.left.max(0)..bounds.right.min(w) {
             let dx = x as f32 + 0.5 - cx;
             let dy = y as f32 + 0.5 - cy;
-            let (u, v) = match key {
+            let (across, along) = match key {
                 76 => (dx.abs(), dy),
                 82 => (dy.abs(), -dx),
-                89 => (dy.abs(), dx),
+                79 | 89 => (dy.abs(), dx),
                 _ => (dx.abs(), -dy),
             };
-            let v = v + half;
-            let t = ((u + 2. * v) / 5.).clamp(0., half);
-            let dist = if u <= half && v >= 2. * u {
-                (v - 2. * half).max(0.)
-            } else {
-                ((u - t).powi(2) + (v - 2. * t).powi(2)).sqrt()
-            };
-            let p = &mut pixels[(y * w + x) as usize];
-            *p = mix(*p, color, radius + 0.5 - dist);
+            let edge = (along + height / 2.) * width / (2. * height) - across;
+            let alpha = (edge * 0.875).min(height / 2. - along) + 0.5;
+            let pixel = &mut pixels[(y * w + x) as usize];
+            *pixel = mix(*pixel, ink, alpha);
         }
     }
 }
@@ -157,7 +160,7 @@ fn key_glow(d: &mut Surface, cap: R, color: Color, brightness: f32) {
 // Align the gaps to whole pixels and smooth only the sloping edges.
 fn key_legend(d: &mut Surface, text: R, font_size: f32, windows: bool, ink: Color) {
     // Match the visible height of the adjacent lettering, excluding font padding.
-    let size = (font_size * 0.75).round() as i32;
+    let size = (font_size * 0.72).round() as i32;
     let left = (text.cx() - size as f32 * 0.5).round() as i32;
     let top = (text.cy() - size as f32 * 0.5).round() as i32;
     let gap = (size / 8).max(1);
@@ -225,6 +228,18 @@ fn symbol(d: &mut Surface, b: R, name: &str, c: Color) {
         }
     };
     match name {
+        "back" => {
+            path(d, &[(10, 5), (3, 12), (10, 19)]);
+            line(d, 3., 12., 21., 12.);
+        }
+        "undo" => {
+            arc(d, 8., -6, 20);
+            path(d, &[(4, 3), (4, 9), (10, 9)]);
+        }
+        "redo" => {
+            arc(d, 8., -20, 6);
+            path(d, &[(20, 3), (20, 9), (14, 9)]);
+        }
         "up" => path(d, &[(5, 15), (12, 8), (19, 15)]),
         "down" => path(d, &[(5, 9), (12, 16), (19, 9)]),
         "settings" => {
@@ -602,8 +617,12 @@ impl App {
         let ui = d.ui;
         let mut layer = d.board_layers[slot]
             .take()
-            .filter(|layer| (layer.w, layer.h) == (width, height))
-            .unwrap_or_else(|| Box::new(Surface::new(width, height)));
+            .filter(|layer| layer.w >= width && layer.h >= height)
+            .unwrap_or_else(|| {
+                // Grow in blocks during the zoom. resolve_board uses the real stride.
+                let round = |v: i32| (v + 127) / 128 * 128;
+                Box::new(Surface::new(round(width), round(height)))
+            });
         layer.ui = ui;
         layer.fill(
             r(0., 0., width as f32, height as f32),
@@ -685,7 +704,7 @@ impl App {
             }
             (k, cap, hit_rect, rgb, light, pressed)
         });
-        let legend_min_pitch = if mini { 11. } else { 16. };
+        let editing = self.caps.open && !mini;
         for (k, cap, hit_rect, rgb, light, pressed) in caps {
             let i = k.id;
             let white =
@@ -699,9 +718,20 @@ impl App {
                 inside.y += unit * 0.10;
                 inside.h -= unit * 0.10;
             }
-            let base = if pressed { 0x90939a } else if white { CASE_WHITE } else { 0xcacaca };
-            let ink = if animated { mix(0x48484a, rgb, light) }
-                else if light > 0. { rgb } else { 0x48484a };
+            let base = if pressed {
+                0x90939a
+            } else if white {
+                CASE_WHITE
+            } else {
+                crate::keycaps::GREY
+            };
+            let ink = if animated {
+                mix(0x48484a, rgb, light)
+            } else if light > 0. {
+                rgb
+            } else {
+                0x48484a
+            };
             if !mini {
                 let paired = self.page == 4
                     && CODES[i] != 0
@@ -716,7 +746,7 @@ impl App {
                             .lighting_keys
                             .as_ref()
                             .map_or(self.selected == Some(i), |keys| keys[i]);
-                if !pressed && (selected || paired) {
+                if !editing && !pressed && (selected || paired) {
                     let border = if selected {
                         ui.accent
                     } else {
@@ -725,16 +755,41 @@ impl App {
                     d.round(inside, unit * 0.10, border);
                     inside = inside.inset((unit * 0.045).round().max(1.));
                 }
-                if register_keys {
+                if register_keys && !editing {
                     self.hit(hit_rect, Key(i), if multicolor { "" } else { LABELS[i] });
                 }
             }
-            // Neutral bevel, measured in pixels so wide caps have the same edges.
-            d.shade(inside, unit * 0.10, |x, y| {
-                let edge = (x.min(1. - x) * inside.w).min(y.min(1. - y) * inside.h);
-                let shadow = (1. - edge / (unit * 0.095)).max(0.);
-                mix(base, 0x333333, 0.14 * shadow * shadow)
-            });
+            if SUPPORTED {
+                if let Some(slot) = MOUNTS.iter().position(|m| m.key == i) {
+                    let layout = if editing {
+                        self.caps.session.layout
+                    } else {
+                        self.caps.saved
+                    };
+                    let item = layout.at(slot);
+                    let ink = if item == Some(Cap::RedEsc) && light == 0. {
+                        0xffffff
+                    } else {
+                        ink
+                    };
+                    if editing {
+                        self.caps.slots[slot] = hit_rect;
+                        self.caps.ink[slot] = ink;
+                        if item.is_none_or(|c| self.caps.floating(c)) {
+                            caps::switch(d, cap, ink, self.caps.target() == Some(slot));
+                            continue;
+                        }
+                    }
+                    if let Some(c) = item {
+                        if editing && register_keys {
+                            self.hit(hit_rect, Caps(Command::Grab(c)), c.spec().name);
+                        }
+                        caps::face(d, inside, unit, c, ink, pressed);
+                        continue;
+                    }
+                }
+            }
+            caps::plastic(d, inside, unit, base);
             let label = match i {
                 1 => "\u{60} ~",
                 7 => "1 !",
@@ -762,25 +817,47 @@ impl App {
                 23 | 65 => "Alt",
                 _ => LABELS[i],
             };
-            let text = r(cap.x, cap.y + unit * if pressed { 0.205 } else { 0.105 }, cap.w, unit * 0.43);
-            if pitch >= legend_min_pitch {
-                let font_size = (unit * 0.28).max(10.);
+            let text = r(
+                cap.x,
+                cap.y + unit * if pressed { 0.205 } else { 0.105 },
+                cap.w,
+                unit * 0.43,
+            );
+            if pitch >= 10. || matches!(i, 76 | 82 | 89 | 95) {
+                let font_size = legend_size(unit);
                 match i {
-                    17 => key_legend(d, text, font_size, true, ink),
-                    76 | 82 | 89 | 95 => key_arrow(d, text, font_size, i, ink),
-                    29 | 79 => {
-                        let half = unit * if i == 29 { 0.3 } else { 0.17 };
-                        let x = text.cx() - half;
-                        let y = text.cy().floor() + 0.5;
-                        let stroke = (unit * 0.035).max(1.);
-                        d.line(x, y, x + half * 2., y, stroke, ink);
-                        if i == 79 {
-                            for sign in [-1., 1.] {
-                                d.line(x, y, x + half * 0.42, y + sign * half * 0.29, stroke, ink);
-                            }
+                    17 | 77 => key_legend(d, text, font_size, i == 17, ink),
+                    76 | 82 | 89 | 95 => key_arrow(d, text, unit, i, ink),
+                    71 => {
+                        for j in 0..4 {
+                            let x = text.cx() + (j as f32 - 1.5) * unit * 0.064;
+                            let y = text.cy() + (j % 2) as f32 * unit * 0.034;
+                            let half = unit * if j == 1 || j == 2 { 0.084 } else { 0.042 };
+                            d.line(x, y - half, x, y + half, (unit * 0.023).max(1.), ink);
                         }
                     }
-                    _ => d.write(text, label, font_size, ink, true, 700),
+                    29 => d.line(
+                        text.cx() - unit * 0.3,
+                        text.cy(),
+                        text.cx() + unit * 0.3,
+                        text.cy(),
+                        (unit * 0.035).max(1.),
+                        ink,
+                    ),
+                    79 => {
+                        let x = text.cx() - unit * 0.135;
+                        let y = text.cy().floor() + 0.5;
+                        d.line(
+                            x,
+                            y,
+                            text.cx() + unit * 0.17,
+                            y,
+                            (unit * 0.018).max(1.),
+                            ink,
+                        );
+                        key_arrow(d, r(x, y, 0., 0.), unit, i, ink);
+                    }
+                    _ => d.legend(text, label, font_size, ink),
                 }
             } else if !mini || i != 29 {
                 d.fill(
@@ -814,6 +891,10 @@ impl App {
         d.overflow.clear();
         self.dirty = false;
         let (w, h) = (d.w as f32, d.h as f32);
+        if (self.w, self.h) != (w, h) {
+            self.cap_pointer(None);
+        }
+        let t = self.caps.tick(self.reduced);
         self.w = w;
         self.h = h;
         let compact = w < 1000.;
@@ -885,7 +966,7 @@ impl App {
             self.button(d, r(w - 240. * s, (head - 36. * s) / 2., 220. * s, 36. * s),
                 OpenRelease, "Update available", true);
         }
-        {
+        if t < 1. {
             let (px, py, pw, nx, ny, nw) = if compact {
                 d.fill(r(0., head, w, 58. * s), ui.rail);
                 (
@@ -986,6 +1067,13 @@ impl App {
             let y = top + 14. * s;
             self.settings(d, r(left, y, width, h - y - 18. * s));
         } else {
+            if t > 0. && t < 1. {
+                if compact {
+                    d.tint(r(0., head, w, 58. * s), ui.bg, t);
+                } else {
+                    d.slide(r(main, head, side, h - head), side * t, 0., t);
+                }
+            }
             self.icon(
                 d,
                 r(left + 3. * s, title - size / 2., size, size),
@@ -1033,14 +1121,31 @@ impl App {
                     bw,
                     bh,
                 );
-                // The cable stays in the cached background during RGB animation.
+                let (expanded, bar) = caps::geometry(w, h, head, s);
+                if self.caps.active() {
+                    if t < 1. {
+                        self.lighting(d, panel);
+                        d.slide(r(0., panel.y, main, h - panel.y), 0., panel.h * t, t);
+                    }
+                    d.tint(r(left, title - size / 2., 270. * s, size), ui.bg, t);
+                    self.hits.clear();
+                    d.overflow.clear();
+                    self.board_bounds = blend(self.board_bounds, expanded, t);
+                }
                 draw_coil(d, self.board_bounds);
                 self.board(d, self.board_bounds, false, true);
-                match self.page {
-                    1 => self.assignment(d, panel, title),
-                    2 => self.lighting(d, panel),
-                    4 => self.snap_view(d, panel),
-                    _ => (),
+                if self.caps.active() {
+                    self.cap_panel(d, bar, t);
+                    if !self.caps.open {
+                        self.hits.clear();
+                    }
+                } else {
+                    match self.page {
+                        1 => self.assignment(d, panel, title),
+                        2 => self.lighting(d, panel),
+                        4 => self.snap_view(d, panel),
+                        _ => (),
+                    }
                 }
             }
         }
@@ -1100,7 +1205,7 @@ impl App {
         for hit in &self.hits {
             let b = hit.rect;
             let act = hit.act;
-            if keys_only && !matches!(act, Key(_)) {
+            if keys_only && !matches!(act, Key(_) | Caps(Command::Grab(_))) {
                 continue;
             }
             let radius = match act {
@@ -1366,6 +1471,16 @@ impl App {
         let cfg = self.profile.blocks[0];
         let e = cfg[9] as usize;
         self.select(d, r(x, b.y + 18. * s, 200. * s, 41. * s), List::Effect);
+        if SUPPORTED {
+            let width = (b.w - 380. * s).min(266. * s);
+            self.button(
+                d,
+                r(x + 220. * s, b.y + 18. * s, width, 41. * s),
+                Caps(Command::Open),
+                "Change keycap",
+                false,
+            );
+        }
         self.icon(
             d,
             r(b.right() - 120. * s, b.y + 21. * s, 30. * s, 30. * s),

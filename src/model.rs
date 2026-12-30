@@ -166,6 +166,7 @@ pub enum Number {
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Act {
+    Caps(crate::cap_editor::Command),
     Page(usize),
     Key(usize),
     Select(List),
@@ -355,6 +356,7 @@ pub struct KeySelection {
     pub moved: bool,
 }
 pub struct App {
+    pub caps: crate::cap_editor::Editor,
     pub settings: crate::settings::Settings,
     pub settings_hardware_staged: bool,
     pub window: H,
@@ -436,6 +438,7 @@ impl App {
         };
         let page = navigation.startup();
         let mut a = Self {
+            caps: crate::cap_editor::Editor::new(window != 0),
             window,
             profile: demo(2),
             original: None,

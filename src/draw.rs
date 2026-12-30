@@ -1,6 +1,30 @@
 use crate::win::*;
 use std::collections::HashMap;
 pub type Color = u32;
+
+// Only legend text uses the process-private Outfit subset. The keyboard's
+// existing supersampled DIB provides grayscale antialiasing at small sizes.
+const LEGEND: i32 = 700;
+fn legend_face() -> &'static str {
+    static FONT: std::sync::OnceLock<&str> = std::sync::OnceLock::new();
+    FONT.get_or_init(|| {
+        let bytes = include_bytes!("../assets/fonts/DeltaUI-Legends.ttf");
+        let mut count = 0;
+        let handle = unsafe {
+            AddFontMemResourceEx(
+                bytes.as_ptr(),
+                bytes.len() as u32,
+                std::ptr::null_mut(),
+                &mut count,
+            )
+        };
+        if handle != 0 && count > 0 {
+            "DeltaUI Legends"
+        } else {
+            "Segoe UI Semibold"
+        }
+    })
+}
 pub const UNIT: f32 = 4.;
 pub const CONTROL: f32 = 2. * UNIT;
 pub const CARD: f32 = 3. * UNIT;
@@ -90,6 +114,7 @@ pub struct Surface {
     pub dc: H,
     pub ui: crate::theme::Palette,
     pub overflow: Vec<OverflowText>,
+    pub tray_layer: Option<Box<Surface>>,
     pub board_layers: [Option<Box<Surface>>; 2],
     pub w: i32,
     pub h: i32,
@@ -127,6 +152,7 @@ impl Surface {
                 ui: crate::theme::Appearance::default().palette(),
                 overflow: Vec::new(),
                 board_layers: [None, None],
+                tray_layer: None,
                 w,
                 h,
                 bmp,
@@ -161,6 +187,50 @@ impl Surface {
             );
         }
         self.pending = true;
+    }
+    pub fn paste(&mut self, src: &Surface, b: R) {
+        let q = b.px();
+        unsafe {
+            BitBlt(
+                self.dc,
+                q.left,
+                q.top,
+                q.right - q.left,
+                q.bottom - q.top,
+                src.dc,
+                0,
+                0,
+                0xcc0020,
+            );
+        }
+        self.pending = true;
+    }
+
+    pub fn slide(&mut self, b: R, dx: f32, dy: f32, fade: f32) {
+        let q = b.px();
+        let x = dx.round() as i32;
+        let y = dy.round() as i32;
+        unsafe {
+            BitBlt(
+                self.dc,
+                q.left + x,
+                q.top + y,
+                q.right - q.left,
+                q.bottom - q.top,
+                self.dc,
+                q.left,
+                q.top,
+                0xcc0020,
+            );
+        }
+        self.pending = true;
+        if x > 0 {
+            self.fill(r(b.x, b.y, x as f32, b.h), self.ui.bg);
+        }
+        if y > 0 {
+            self.fill(r(b.x, b.y, b.w, y as f32), self.ui.bg);
+        }
+        self.tint(b, self.ui.bg, fade);
     }
     pub fn pixels(&mut self) -> &mut [u32] {
         self.flush();
@@ -352,16 +422,22 @@ impl Surface {
                     0,
                     0,
                     0,
-                    weight.max(400),
+                    if weight == LEGEND {
+                        600
+                    } else {
+                        weight.max(400)
+                    },
                     0,
                     0,
                     0,
                     1,
                     0,
                     0,
-                    if weight == 700 { 4 } else { 5 },
+                    if weight == LEGEND { 4 } else { 5 },
                     0,
-                    wide(if weight == 1 {
+                    wide(if weight == LEGEND {
+                        legend_face()
+                    } else if weight == 1 {
                         "Segoe MDL2 Assets"
                     } else if weight == 2 {
                         "Consolas"
@@ -375,25 +451,46 @@ impl Surface {
             })
     }
 
+    pub fn legend(&mut self, b: R, text: &str, size: f32, ink: Color) {
+        self.write(b, text, size, ink, true, LEGEND);
+    }
+
     pub fn write(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, weight: i32) {
         if s.is_empty() || b.w < 2. {
             return;
         }
         let font = self.font(size, weight);
-        let text = wide(crate::i18n::tr(s));
+        let mut legend = [0u16; 32];
+        let translated;
+        let text = if weight == LEGEND && s.is_ascii() && s.len() < legend.len() {
+            for (dst, byte) in legend.iter_mut().zip(s.bytes()) {
+                *dst = u16::from(byte);
+            }
+            &legend[..=s.len()]
+        } else {
+            translated = wide(if weight == LEGEND {
+                s
+            } else {
+                crate::i18n::tr(s)
+            });
+            &translated[..]
+        };
         let mut q = b.px();
         unsafe {
             SelectObject(self.dc, font);
             SetTextColor(self.dc, c.swap_bytes() >> 8);
             // Key legends have their own hover feedback. Measure UI labels with
             // the same selected font used by the ellipsis renderer.
-            if weight != 700 && weight != 1 {
+            if weight != LEGEND && weight != 1 {
                 let mut measured = Rect::default();
                 DrawTextW(self.dc, text.as_ptr(), text.len() as i32 - 1,
                     &mut measured, 0x400 | 32 | 2048);
                 if measured.right > q.right - q.left {
                     self.overflow.push(OverflowText {
-                        anchor: b, text: text.clone(), size, weight,
+                        anchor: b,
+                        text: text.to_vec(),
+                        size,
+                        weight,
                         width: measured.right as f32,
                     });
                 }
@@ -408,4 +505,14 @@ impl Surface {
         }
         self.pending = true;
     }
+}
+
+#[test]
+fn gdi_selects_the_embedded_legend_face() {
+    let mut surface = Surface::new(120, 40);
+    surface.legend(r(0., 0., 120., 40.), "Home", 24., 0xffffff);
+    let mut face = [0; 64];
+    assert!(unsafe { GetTextFaceW(surface.dc, face.len() as i32, face.as_mut_ptr()) } > 0);
+    let end = face.iter().position(|&x| x == 0).unwrap();
+    assert_eq!(String::from_utf16_lossy(&face[..end]), "DeltaUI Legends");
 }

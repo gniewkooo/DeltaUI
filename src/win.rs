@@ -175,6 +175,14 @@ extern "system" {
     pub fn SetTextColor(dc: H, c: u32) -> u32;
     pub fn SetDCBrushColor(dc: H, c: u32) -> u32;
     pub fn GetStockObject(i: i32) -> H;
+    #[cfg(test)]
+    pub fn GetTextFaceW(dc: H, len: i32, face: *mut u16) -> i32;
+    pub fn AddFontMemResourceEx(
+        data: *const u8,
+        len: u32,
+        reserved: *mut c_void,
+        count: *mut u32,
+    ) -> H;
     pub fn CreateFontW(
         h: i32,
         w: i32,

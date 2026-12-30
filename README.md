@@ -35,6 +35,19 @@ i szybkości. Tryby stałe i własne pozostają statyczne. Aplikacja uwzględnia
 systemowe ustawienie animacji Windows. Podgląd RGB przedstawia przybliżony
 wygląd efektów urządzenia i działa także na danych przykładowych.
 
+### Wymiana nakładek
+
+Wybierz **Oświetlenie → Zmień nakładkę klawisza**. Przeciągnij nakładkę z klawiatury
+na środek dolnego panelu, a następnie przeciągnij zamiennik na odsłonięty przełącznik.
+Dostępne pozycje to Esc, lewy Shift, Enter, Start i spacja. Kółko myszy przewija
+bibliotekę. Przed zapisem uzupełnij wszystkie wolne miejsca.
+
+W edytorze **Ctrl+Z** cofa operację, **Ctrl+Y** lub **Ctrl+Shift+Z** ponawia ją,
+a **Esc** anuluje przeciąganie lub wraca do oświetlenia. **Ctrl+S** zapisuje tutaj
+wyłącznie wygląd klawiatury na koncie Windows, wspólny dla profili tego modelu.
+Wymiana nakładek nie wysyła poleceń do urządzenia. Napisy korzystają z osadzonego
+[podzbioru Outfit SemiBold](assets/fonts/README.md).
+
 ## Ustawienia aplikacji
 
 Wybierz język, częstotliwość odpytywania i eliminację drgań, a następnie kliknij
