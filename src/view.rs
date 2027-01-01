@@ -18,90 +18,52 @@ const TIPS: [&str; 8] = [
     "Functions",
     "Disable key",
 ];
-// Dimensions traced in the wide reference photo, in pixels per key pitch.
-const PHOTO_PITCH: f32 = 64.;
-const CABLE_HEIGHT: f32 = 306.;
-const FADE: f32 = 40.;
+// v24 client at 1912 × 1049. The 305 × 215 lead is stored as three
+// tightly cropped BGR strips, including the original fade at the exit.
+const PHOTO_PITCH: f32 = 42.4;
+const CABLE_HEIGHT: f32 = 215.;
 const CASE_WHITE: Color = 0xe1e6eb;
 const CASE_BASE: Color = 0xd7dce1;
 
 fn draw_coil(d: &mut Surface, board: R) {
-    let unit = board.w / 19.44;
-    let scale = unit / PHOTO_PITCH;
-    if scale <= 0. {
-        return;
-    }
-    // Port is a quarter pitch to the right of F7's center.
-    let port = board.x + (0.62 + 8.5 + 0.75) * unit;
-    let (w, h) = (d.w, d.h);
-    // Back of the winding fills gaps between front turns.
-    d.round(r(port, board.y - 298. * scale, 430. * scale, 52. * scale),
-            12. * scale, 0x999fa7);
-    let pixels = d.pixels();
+    let source: &[u8; 51990] = include_bytes!("../assets/coil-v24.bgr");
+    let scale = board.w / (19.44 * PHOTO_PITCH);
+    if scale <= 0. { return; }
+    let left = board.cx() - 11. * scale;
     let top = board.y - CABLE_HEIGHT * scale;
-    let mut strand = |left: f32, right: f32, low: f32, high: f32, turn: Option<i32>| {
-        let start = (port + left * scale).floor().max(0.) as i32;
-        let end = (port + right * scale).ceil().min(w as f32) as i32;
-        let first = (board.y - high * scale).floor().max(0.) as i32;
-        let last = (board.y - low * scale).ceil().min(h as f32) as i32;
-        for row in first..last {
-            let py = row as f32 + 0.5;
-            let y = (board.y - py) / scale;
-            let t = ((y - 272.) / 23.).clamp(-1., 1.);
-            let (axis, cap, fade) = match turn {
-                Some(i) => {
-                    let bend = (i as f32 * 0.45).cos() * 1.4;
-                    let center = 1. + 13.42 * i as f32 + 4.3 * t + bend;
-                    (center, (y - 272.).abs() - 23., 1.)
-                }
-                None if left < 0. => {
-                    let drift = -4.5 * (y / 240.).min(1.);
-                    (drift + 10. * t.max(0.).powi(2), y - 295., 1.)
-                }
-                None => {
-                    let f = (1. + (py - top) / FADE).clamp(0., 1.);
-                    (433. - 6. * t.min(0.).powi(2) - 0.04 * (y - 306.).max(0.),
-                     249. - y, f * f * (3. - 2. * f))
-                }
-            };
-            for col in start..end {
-                let x = (col as f32 + 0.5 - port) / scale - axis;
-                let radius = 7.3;
-                let dist = (x * x + cap.max(0.).powi(2)).sqrt();
-                let coverage = ((radius - dist) * scale + 0.5).clamp(0., 1.);
-                if coverage == 0. {
-                    continue;
-                }
-                let normal = (1. - (dist / radius).powi(2)).max(0.).sqrt();
-                let weave = ((y + x) * 1.26).sin() * ((y - x) * 1.26).cos();
-                let light = 0.13 + 0.72 * normal - 0.16 * x / radius
-                    + 0.10 * t + 0.065 * weave;
-                let color = mix(0xa6aeb8, CASE_WHITE, light);
-                let p = &mut pixels[(row * w + col) as usize];
-                *p = mix(*p, color, coverage * fade);
+    let (w, h) = (d.w, d.h);
+    let pixels = d.pixels();
+    let mut offset = 0;
+    for (x, y, width, height) in [(294, 0, 11, 38), (0, 38, 305, 46), (0, 84, 22, 131)] {
+        let b = r(left + x as f32 * scale, top + y as f32 * scale,
+                  width as f32 * scale, height as f32 * scale);
+        let bounds = b.px();
+        for row in bounds.top.max(0)..bounds.bottom.min(h) {
+            let v = ((row as f32 + 0.5 - b.y) / scale - 0.5).clamp(0., height as f32 - 1.);
+            for col in bounds.left.max(0)..bounds.right.min(w) {
+                let u = ((col as f32 + 0.5 - b.x) / scale - 0.5).clamp(0., width as f32 - 1.);
+                let pixel = &mut pixels[(row * w + col) as usize];
+                let sample = |i: usize, j: usize| {
+                    let k = offset + 3 * (j * width + i);
+                    let color = u32::from_be_bytes([0, source[k + 2], source[k + 1], source[k]]);
+                    // Undo the dark matte only on antialiased edges and the fading tip.
+                    let alpha = ((source[k + 2] as f32 - 32.) / 204.).clamp(0., 1.);
+                    if y == 0 || source[k + 2] < 125 {
+                        mix(*pixel, 0xece9e4, alpha)
+                    } else { color }
+                };
+                let line = |j| mix(sample(u as usize, j), sample((u as usize + 1).min(width - 1), j), u.fract());
+                *pixel = mix(line(v as usize), line((v as usize + 1).min(height - 1)), v.fract());
             }
         }
-    };
-    for i in (0..32).rev() {
-        let x = 1. + 13.42 * i as f32;
-        strand(x - 15., x + 15., 239., 305., Some(i));
+        offset += 3 * width * height;
     }
-    strand(-16., 16., 50., 305., None);
-    strand(409., 445., 239., CABLE_HEIGHT + FADE / scale, None);
+}
 
-    let plug = |width: f32, height: f32, offset: f32| {
-        r(port - width * scale / 2., board.y - (height + offset) * scale,
-          width * scale, height * scale)
-    };
-    d.shade(plug(20., 19., 43.), 3. * scale, |x, y| {
-        mix(0x9ca5af, CASE_WHITE, 1. - (x - 0.4).abs() * 1.5 - y * 0.24)
-    });
-    let mut housing = plug(36., 51., -4.);
-    housing.h = board.y.round() - housing.y;
-    d.shade(housing, 4. * scale, |x, y| {
-        let bevel = (x.min(1. - x).min(y) * 12.).min(1.);
-        mix(0xa3aab3, CASE_WHITE, 0.35 + bevel * 0.6 - x * 0.18 - y * 0.14)
-    });
+fn key_bounds(board: R, x: f32, y: f32, width: f32) -> R {
+    let pitch = board.w / 19.44;
+    r(board.x + (0.62 + x) * pitch, board.y + (0.61 + y) * pitch,
+      width * pitch, pitch)
 }
 
 fn legend_size(u: f32) -> f32 {
@@ -136,23 +98,47 @@ fn key_arrow(d: &mut Surface, text: R, unit: f32, key: usize, ink: Color) {
     }
 }
 
-// Draw spill on the plate before any caps, so adjacent lights stay underneath.
+// Each recess has one continuous inner wall. The two overlapping parts
+// of the inverted T share a floor, without a divider below Up.
+fn recesses(d: &mut Surface, b: R, u: f32) {
+    for (inset, radius, color) in [
+        (-0.065, 0.14, 0xafb3bb),
+        (-0.044, 0.12, 0x656771),
+        (-0.012, 0.09, 0x31313a),
+    ] {
+        for (x, y, w, h) in [
+            (0., 0., 1., 1.), (2., 0., 4., 1.), (6.5, 0., 4., 1.),
+            (11., 0., 4., 1.), (15.2, 0., 3., 1.),
+            (0., 1.26, 15., 5.), (15.2, 1.26, 3., 2.),
+            (16.2, 4.26, 1., 1.5), (15.2, 5.26, 3., 1.),
+        ] {
+            let well = r(b.x + (0.62 + x) * u, b.y + (0.61 + y) * u, w * u, h * u);
+            d.round(well.inset(inset * u), radius * u, color);
+        }
+    }
+}
+
+// Light above the switch reaches the rear gap first. Keep each LED in its
+// own footprint so adjacent colours meet without additive RGB halos.
 fn key_glow(d: &mut Surface, cap: R, color: Color, brightness: f32) {
-    let spread = cap.h * 0.18;
-    let bounds = cap.inset(-spread).px();
+    let bounds = cap.px();
     let (w, h) = (d.w, d.h);
     let pixels = d.pixels();
     for y in bounds.top.max(0)..bounds.bottom.min(h) {
-        let dy = ((y as f32 + 0.5 - cap.cy()).abs() - cap.h * 0.43).max(0.);
-        let north = ((cap.bottom() - y as f32 - 0.5) / cap.h).clamp(0., 1.);
-        for x in bounds.left.max(0)..bounds.right.min(w) {
-            let dx = ((x as f32 + 0.5 - cap.cx()).abs() - cap.w * 0.5 + cap.h * 0.07).max(0.);
-            if dx == 0. && dy == 0. {
+        let v = (y as f32 + 0.5 - cap.y) / cap.h;
+        let side = v > 0.12 && v < 0.88;
+        let span = (cap.h * 0.12).ceil() as i32;
+        let mut x = bounds.left.max(0);
+        while x < bounds.right.min(w) {
+            if side && x >= bounds.left + span && x < bounds.right - span {
+                x = bounds.right - span;
                 continue;
             }
-            let fade = (1. - (dx * dx + dy * dy).sqrt() / spread).max(0.);
+            let u = (x as f32 + 0.5 - cap.cx()) / cap.w;
+            let falloff = (1. - 2.7 * u * u) * (1. - 0.58 * v);
             let p = &mut pixels[(y * w + x) as usize];
-            *p = mix(*p, color, brightness * (0.65 + 0.35 * north) * fade * fade);
+            *p = mix(*p, color, brightness * (0.14 + 0.82 * falloff));
+            x += 1;
         }
     }
 }
@@ -160,7 +146,7 @@ fn key_glow(d: &mut Surface, cap: R, color: Color, brightness: f32) {
 // Align the gaps to whole pixels and smooth only the sloping edges.
 fn key_legend(d: &mut Surface, text: R, font_size: f32, windows: bool, ink: Color) {
     // Match the visible height of the adjacent lettering, excluding font padding.
-    let size = (font_size * 0.72).round() as i32;
+    let size = (font_size * if windows { 0.84 } else { 0.87 }).round() as i32;
     let left = (text.cx() - size as f32 * 0.5).round() as i32;
     let top = (text.cy() - size as f32 * 0.5).round() as i32;
     let gap = (size / 8).max(1);
@@ -614,6 +600,28 @@ impl App {
         }
 
         let slot = usize::from(mini);
+        // Reuse the last supersampled layer during motion. Resolve a fresh
+        // frame at rest, or when the lifted key or its drop target changes.
+        let moving = self.caps.moving_cap().map(|c| (self.caps.session.layout, c, self.caps.target()));
+        let reuse = if moving.is_some() {
+            d.moving == moving
+        } else {
+            self.caps.zooming() && d.moving.is_none()
+        };
+        if reuse && d.scale_board(slot, bounds) {
+            if !mini && self.caps.open {
+                for (i, m) in MOUNTS.iter().enumerate() {
+                    let k = KEYS.iter().find(|k| k.id == m.key).unwrap();
+                    let rect = key_bounds(b, k.x, k.y, k.w);
+                    self.caps.slots[i] = rect;
+                    if let Some(c) = self.caps.session.layout.at(i).filter(|c| !self.caps.floating(*c)) {
+                        self.hit(rect, Caps(Command::Grab(c)), c.spec().name);
+                    }
+                }
+            }
+            return;
+        }
+        if !mini { d.moving = moving; }
         let ui = d.ui;
         let mut layer = d.board_layers[slot]
             .take()
@@ -624,6 +632,7 @@ impl App {
                 Box::new(Surface::new(round(width), round(height)))
             });
         layer.ui = ui;
+        layer.board_size = (width, height);
         layer.fill(
             r(0., 0., width as f32, height as f32),
             if mini { ui.rail } else { ui.bg },
@@ -654,10 +663,10 @@ impl App {
         let b = to_layer(board);
         let pitch = board.w / 19.44;
         let unit = pitch * 2.;
-        d.shade(b, unit * 0.78, |x, y| {
-            let e = (x.min(1. - x) * 19.44).min(y.min(1. - y) * 7.48);
-            mix(CASE_BASE, CASE_WHITE, (0.28 - e) * 2.5)
-        });
+        d.round(b, unit * 0.78, CASE_WHITE);
+        d.round(b.inset(unit * 0.06), unit * 0.72, 0xdce1e6);
+        d.round(b.inset(unit * 0.17), unit * 0.61, CASE_BASE);
+        recesses(d, b, unit);
         let cfg = &self.profile.blocks[0];
         let effect = cfg[9] as usize;
         let brightness = self.brightness_percent[effect] as f32 / 100.;
@@ -667,12 +676,7 @@ impl App {
         let speed = cfg[24 + effect].clamp(1, 5);
         let animated = phase.is_some() && self.rgb_animates();
         let caps = KEYS.map(|k| {
-            let hit_rect = r(
-                board.x + (0.62 + k.x) * pitch,
-                board.y + (0.61 + k.y) * pitch,
-                k.w * pitch,
-                pitch,
-            );
+            let hit_rect = key_bounds(board, k.x, k.y, k.w);
             let cap = to_layer(hit_rect);
             let pressed = self.held[k.id]
                 || (!mini && self.pressed == Some((Key(k.id), hit_rect)));
@@ -709,10 +713,6 @@ impl App {
             let i = k.id;
             let white =
                 k.w > 1. && i != 29 || k.x > 15. || i == 0 || k.y == 0. && k.x > 6. && k.x < 11.;
-            d.shade(cap, unit * 0.085, |x, y| {
-                let center = 1. - (2. * x - 1.).abs();
-                mix(0x383838, rgb, light * (0.73 + (1. - y) * 0.26 + center * 0.12))
-            });
             let mut inside = cap.inset((unit * 0.037).round().max(1.));
             if pressed {
                 inside.y += unit * 0.10;
@@ -817,12 +817,7 @@ impl App {
                 23 | 65 => "Alt",
                 _ => LABELS[i],
             };
-            let text = r(
-                cap.x,
-                cap.y + unit * if pressed { 0.205 } else { 0.105 },
-                cap.w,
-                unit * 0.43,
-            );
+            let text = caps::legend_rect(inside, unit);
             if pitch >= 10. || matches!(i, 76 | 82 | 89 | 95) {
                 let font_size = legend_size(unit);
                 match i {
@@ -926,13 +921,15 @@ impl App {
         d.fill(r(0., 0., w, head), ui.panel);
         d.fill(r(0., head - 1., w, 1.), ui.edge);
         d.text(
-            r(23. * s, 0., 200. * s, head),
+            r(23. * s, 0., 85. * s, head),
             "DeltaUI",
             20. * s,
             ui.text,
             false,
             true,
         );
+        d.text(r(108. * s, 0., 78. * s, head), concat!("v", env!("CARGO_PKG_VERSION")),
+               15. * s, ui.dim, false, false);
         let status = if self.pending.is_some() {
             tr(self.busy).to_string()
         } else {
@@ -957,16 +954,14 @@ impl App {
             } else {
                 ui.dim
             };
-            let width = ((status.chars().count() as f32 * 8.6 + 40.) * s).min(w - if self.update_available { 510. * s } else { 362. * s });
-            let pill = r(if self.update_available { 150. * s } else { (w - width) / 2. }, head / 2. - 17. * s, width, 34. * s);
+            let width = ((status.chars().count() as f32 * 8.6 + 40.) * s).min(w - 571. * s);
+            let pill = r(((w - width) / 2.).min(w - 380. * s - width), head / 2. - 17. * s, width, 34. * s);
             d.frame(pill, pill.h / 2., 1., mix(ui.panel, ink, 0.28), mix(ui.panel, ink, 0.08));
             d.text(pill.inset(4. * s), &status, 15. * s, ink, true, true);
         }
-        if self.update_available {
-            self.button(d, r(w - 240. * s, (head - 36. * s) / 2., 220. * s, 36. * s),
-                OpenRelease, "Update available", true);
-        }
-        if t < 1. {
+        // Let outgoing controls clear the board before the spring settles.
+        let leaving = (t * 1.28).min(1.);
+        if leaving < 1. {
             let (px, py, pw, nx, ny, nw) = if compact {
                 d.fill(r(0., head, w, 58. * s), ui.rail);
                 (
@@ -1067,11 +1062,11 @@ impl App {
             let y = top + 14. * s;
             self.settings(d, r(left, y, width, h - y - 18. * s));
         } else {
-            if t > 0. && t < 1. {
+            if leaving > 0. && leaving < 1. {
                 if compact {
-                    d.tint(r(0., head, w, 58. * s), ui.bg, t);
+                    d.tint(r(0., head, w, 58. * s), ui.bg, leaving);
                 } else {
-                    d.slide(r(main, head, side, h - head), side * t, 0., t);
+                    d.slide(r(main, head, side, h - head), side * leaving, 0., leaving);
                 }
             }
             self.icon(
@@ -1106,7 +1101,7 @@ impl App {
                 };
                 // Fit the whole cable above the case. Keep the title and
                 // the lighting shortcut clear on either side of the coil.
-                let available = panel.y - top - 16. * s - FADE;
+                let available = panel.y - top - 16. * s;
                 let unit = (width * width_fraction * 0.96 / 19.44)
                     .min(available / (7.48 + CABLE_HEIGHT / PHOTO_PITCH))
                     .max(1.);
@@ -1114,7 +1109,7 @@ impl App {
                 let bh = 7.48 * unit;
                 let spare = (available - bh - CABLE_HEIGHT * unit / PHOTO_PITCH).max(0.);
                 let x = (main - bw) / 2. + width * 0.1 * wide;
-                let max_x = right - 60. * s - 16.85 * unit;
+                let max_x = right - 60. * s - 16.7 * unit;
                 self.board_bounds = r(
                     x.min(max_x).max(left),
                     panel.y - 10. * s - spare * 0.5 - bh,
@@ -1123,11 +1118,11 @@ impl App {
                 );
                 let (expanded, bar) = caps::geometry(w, h, head, s);
                 if self.caps.active() {
-                    if t < 1. {
+                    if leaving < 1. {
                         self.lighting(d, panel);
-                        d.slide(r(0., panel.y, main, h - panel.y), 0., panel.h * t, t);
+                        d.slide(r(0., panel.y, main, h - panel.y), 0., panel.h * leaving, leaving);
                     }
-                    d.tint(r(left, title - size / 2., 270. * s, size), ui.bg, t);
+                    d.tint(r(left, title - size / 2., 270. * s, size), ui.bg, leaving);
                     self.hits.clear();
                     d.overflow.clear();
                     self.board_bounds = blend(self.board_bounds, expanded, t);
@@ -1159,6 +1154,27 @@ impl App {
                     (b.x, b.bottom(), b.x, b.y),
                 ] {
                     d.line(x1, y1, x2, y2, 1.5 * s, ui.accent);
+                }
+            }
+        }
+        if !self.caps.confirm {
+            use crate::updates::Status;
+            let (label, ink) = match self.updates {
+                Status::Checking => ("Checking for updates…", ui.dim),
+                Status::Failed => ("Check failed", ui.warning),
+                Status::Available => ("Update available", ui.focus),
+                Status::Current => ("Up to date", ui.dim),
+            };
+            let status = r(w - 369. * s, 0., 204. * s, head);
+            let action = r(w - 157. * s, (head - 36. * s) / 2., 137. * s, 36. * s);
+            if self.updates == Status::Checking {
+                d.text(r(status.x, 0., action.right() - status.x, head), label, 15. * s, ink, true, false);
+            } else {
+                d.text(status, label, 15. * s, ink, true, false);
+                if self.updates == Status::Available {
+                    self.button(d, action, OpenRelease, "View release", true);
+                } else {
+                    self.button(d, action, CheckUpdates, "Check updates", false);
                 }
             }
         }
@@ -2068,12 +2084,12 @@ impl App {
 fn coil_fades_above_the_last_turn() {
     let mut surface = Surface::new(1024, 420);
     surface.fill(r(0., 0., 1024., 420.), 0);
-    // Half the reference pitch, with the socket at x = 340.
-    draw_coil(&mut surface, r(340. - 9.87 * 32., 300., 19.44 * 32., 7.48 * 32.));
+    let pitch = PHOTO_PITCH;
+    draw_coil(&mut surface, r(340. - 9.72 * pitch, 300., 19.44 * pitch, 7.48 * pitch));
     let pixels = surface.pixels();
-    let level = |y: usize| pixels[y * 1024 + 556] & 255;
-    assert_eq!(level(106), 0);
-    assert!(level(110) < level(127) && level(127) < level(147));
+    let level = |y: usize| pixels[y * 1024 + 628] & 255;
+    assert_eq!(level(84), 0);
+    assert!(level(88) < level(104) && level(104) < level(121));
     assert_ne!(pixels[295 * 1024 + 340], 0);
-    assert_ne!(pixels[164 * 1024 + 440], 0);
+    assert_ne!(pixels[145 * 1024 + 440], 0);
 }

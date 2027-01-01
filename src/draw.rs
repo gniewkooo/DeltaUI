@@ -115,6 +115,8 @@ pub struct Surface {
     pub ui: crate::theme::Palette,
     pub overflow: Vec<OverflowText>,
     pub tray_layer: Option<Box<Surface>>,
+    pub board_size: (i32, i32),
+    pub moving: Option<(crate::keycaps::Layout, crate::keycaps::Cap, Option<usize>)>,
     pub board_layers: [Option<Box<Surface>>; 2],
     pub w: i32,
     pub h: i32,
@@ -151,6 +153,8 @@ impl Surface {
                 dc,
                 ui: crate::theme::Appearance::default().palette(),
                 overflow: Vec::new(),
+                board_size: (0, 0),
+                moving: None,
                 board_layers: [None, None],
                 tray_layer: None,
                 w,
@@ -188,6 +192,17 @@ impl Surface {
         }
         self.pending = true;
     }
+    pub fn scale_board(&mut self, slot: usize, bounds: Rect) -> bool {
+        let Some(layer) = &self.board_layers[slot] else { return false };
+        let (w, h) = layer.board_size;
+        let drawn = unsafe {
+            GdiAlphaBlend(self.dc, bounds.left, bounds.top, bounds.right - bounds.left,
+                bounds.bottom - bounds.top, layer.dc, 0, 0, w, h, 255 << 16)
+        };
+        self.pending = true;
+        drawn != 0
+    }
+
     pub fn paste(&mut self, src: &Surface, b: R) {
         let q = b.px();
         unsafe {
@@ -230,7 +245,7 @@ impl Surface {
         if y > 0 {
             self.fill(r(b.x, b.y, b.w, y as f32), self.ui.bg);
         }
-        self.tint(b, self.ui.bg, fade);
+        self.tint(r(b.x + dx, b.y + dy, b.w - dx, b.h - dy), self.ui.bg, fade);
     }
     pub fn pixels(&mut self) -> &mut [u32] {
         self.flush();
@@ -422,11 +437,7 @@ impl Surface {
                     0,
                     0,
                     0,
-                    if weight == LEGEND {
-                        600
-                    } else {
-                        weight.max(400)
-                    },
+                    weight.max(400),
                     0,
                     0,
                     0,
@@ -453,6 +464,11 @@ impl Surface {
 
     pub fn legend(&mut self, b: R, text: &str, size: f32, ink: Color) {
         self.write(b, text, size, ink, true, LEGEND);
+        // The embedded subset has a single weight. Thicken its outlines by
+        // one supersample without changing the face or character advances.
+        if size >= 10. {
+            self.write(R { x: b.x + 1., ..b }, text, size, ink, true, LEGEND);
+        }
     }
 
     pub fn write(&mut self, b: R, s: &str, size: f32, c: Color, center: bool, weight: i32) {

@@ -2,7 +2,7 @@
 use crate::{matrix::KEYS, settings};
 
 pub const SUPPORTED: bool = !cfg!(feature = "custom-keyboard");
-pub const GREY: u32 = 0xb5b5b7;
+pub const GREY: u32 = 0xa4a4a9;
 pub const WHITE: u32 = 0xe1e6eb;
 const PREFERENCE: &str = "Keycaps.DPKB_DELTA_87.ANSI.v1";
 
@@ -11,7 +11,7 @@ pub enum Position {
     Escape,
     LeftShift,
     Enter,
-    Start,
+    Windows,
     Space,
 }
 use Position::*;
@@ -43,10 +43,10 @@ pub const MOUNTS: [Mount; 5] = [
         label: "Enter",
     },
     Mount {
-        position: Start,
+        position: Windows,
         key: 17,
         quarters: 5,
-        label: "Start",
+        label: "Windows",
     },
     Mount {
         position: Space,
@@ -62,7 +62,8 @@ pub enum Light {
     Logo,
     Chevrons,
     Slit,
-    Opaque,
+    PrintedSpace,
+    PrintedStart,
 }
 pub struct Spec {
     pub name: &'static str,
@@ -84,8 +85,8 @@ pub enum Cap {
     GreyEnter,
     Win,
     CustomStart,
-    GreySpace,
-    WhiteSpace,
+    PrintedSpacebar,
+    LitSpacebar,
 }
 use Cap::*;
 pub const ALL: [Cap; 10] = [
@@ -97,8 +98,8 @@ pub const ALL: [Cap; 10] = [
     GreyEnter,
     Win,
     CustomStart,
-    GreySpace,
-    WhiteSpace,
+    PrintedSpacebar,
+    LitSpacebar,
 ];
 
 impl Cap {
@@ -111,10 +112,10 @@ impl Cap {
             GreyShift => ("Grey Shift", LeftShift, 9, GREY, Text("Shift")),
             WhiteEnter => ("White Enter", Enter, 9, WHITE, Text("Enter")),
             GreyEnter => ("Grey Enter", Enter, 9, GREY, Text("Enter")),
-            Win => ("Windows", Start, 5, WHITE, Logo),
-            CustomStart => ("Start", Start, 5, GREY, Text("Start")),
-            GreySpace => ("Grey spacebar", Space, 25, 0x818185, Opaque),
-            WhiteSpace => ("White spacebar", Space, 25, WHITE, Slit),
+            Win => ("Windows", Windows, 5, WHITE, Logo),
+            CustomStart => ("START", LeftShift, 9, WHITE, PrintedStart),
+            PrintedSpacebar => ("Printed spacebar", Space, 25, GREY, PrintedSpace),
+            LitSpacebar => ("Shine-through spacebar", Space, 25, GREY, Slit),
         };
         Spec {
             name,
@@ -133,7 +134,7 @@ impl Cap {
         };
         let spec = self.spec();
         SUPPORTED
-            && spec.position == m.position
+            && (spec.position == m.position || self == CustomStart && m.position == Enter)
             && spec.quarters == m.quarters
             && KEYS
                 .iter()
@@ -145,7 +146,7 @@ impl Cap {
 pub struct Layout([Option<Cap>; MOUNTS.len()]);
 impl Default for Layout {
     fn default() -> Self {
-        Self([WhiteEsc, WhiteShift, WhiteEnter, Win, GreySpace].map(Some))
+        Self([WhiteEsc, WhiteShift, WhiteEnter, Win, PrintedSpacebar].map(Some))
     }
 }
 impl Layout {
@@ -162,7 +163,7 @@ impl Layout {
         let mut value = 0;
         for (i, c) in self.0.into_iter().enumerate() {
             let cap = c?;
-            if !cap.fits(i) {
+            if !cap.fits(i) || self.0[..i].contains(&Some(cap)) {
                 return None;
             }
             value |= (cap as u32) << (4 * i);
@@ -170,6 +171,12 @@ impl Layout {
         Some(value)
     }
     pub fn decode(value: u32) -> Option<Self> {
+        // Old layouts used ID 8 for a grey Win replacement. Keep the other choices.
+        let value = if value >> 12 & 15 == CustomStart as u32 {
+            (value & !(15 << 12)) | ((Win as u32) << 12)
+        } else {
+            value
+        };
         let layout = Self(std::array::from_fn(|i| {
             ALL.into_iter()
                 .find(|&c| c as u32 == (value >> (4 * i)) & 15)
@@ -258,7 +265,12 @@ mod tests {
         let mut s = Session::default();
         for cap in ALL {
             for (slot, mount) in MOUNTS.iter().enumerate() {
-                assert_eq!(cap.fits(slot), mount.position == cap.spec().position);
+                let expected = if cap == CustomStart {
+                    matches!(mount.position, LeftShift | Enter)
+                } else {
+                    mount.position == cap.spec().position
+                };
+                assert_eq!(cap.fits(slot), expected);
                 assert!(!s.transfer(Move {
                     cap,
                     slot,
@@ -281,7 +293,11 @@ mod tests {
             }));
             assert_eq!(s.layout.encode(), None);
             assert_eq!(s.layout.tray().count(), 6);
-            let other = s.layout.tray().find(|&c| c != cap && c.fits(i)).unwrap();
+            let other = s
+                .layout
+                .tray()
+                .find(|&c| c != cap && c.fits(i))
+                .unwrap_or(cap);
             assert!(s.transfer(Move {
                 cap: other,
                 slot: i,
@@ -301,6 +317,18 @@ mod tests {
         }));
         assert_eq!(s.history(true), None);
         assert_eq!(s.layout, stock);
+    }
+    #[test]
+    fn start_is_unique_and_old_win_ids_migrate() {
+        let v = Layout::default().encode().unwrap();
+        assert_eq!(Layout::decode(v + (1 << 12)), Some(Layout::default()));
+        assert!(Layout::decode((v & !0xff0) | 0x880).is_none());
+        for slot in [1, 2] {
+            let mut layout = Layout::default();
+            layout.0[slot] = Some(CustomStart);
+            assert_eq!(Layout::decode(layout.encode().unwrap()), Some(layout));
+            assert!(!layout.available(CustomStart));
+        }
     }
     #[test]
     fn invalid_registry_values_are_rejected() {

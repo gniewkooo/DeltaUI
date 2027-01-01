@@ -292,11 +292,15 @@ impl App {
         if let Caps(cmd) = a {
             return self.pending.is_none() && self.recording.is_none() && self.caps.enabled(cmd);
         }
+        if matches!(a, CheckUpdates | OpenRelease) {
+            return self.recording.is_none() && !self.caps.confirm && self.caps.drag.is_none()
+                && self.updates != crate::updates::Status::Checking;
+        }
         if self.caps.active() {
             return false;
         }
         (self.recording.is_none() || a == Stop)
-            && (self.pending.is_none() || matches!(a, Page(_) | OpenRelease))
+            && (self.pending.is_none() || matches!(a, Page(_)))
             && match a {
                 Page(page) => self.navigation.visible(page),
                 MovePage(page, down) => self.navigation.neighbor(page, down).is_some(),
@@ -414,6 +418,10 @@ impl App {
                         ..self.appearance
                     });
                 }
+            }
+            CheckUpdates => {
+                self.updates = crate::updates::Status::Checking;
+                crate::updates::check_async(self.window);
             }
             OpenRelease => crate::updates::open_release(self.window),
             Key(i) => self.pick(i),

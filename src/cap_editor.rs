@@ -1,7 +1,7 @@
 use crate::{
     draw::{r, R},
     keycaps::{Cap, Layout, Move, Session, ALL, MOUNTS, SUPPORTED},
-    model::App,
+    model::{settle, App},
 };
 use std::time::Instant;
 
@@ -24,14 +24,30 @@ pub struct Drag {
     slot: Option<usize>,
     grip: (f32, f32),
     pub pointer: (f32, f32),
+    velocity: (f32, f32),
+    sample: Instant,
+    height: f32,
+    lift: f32,
     start: Instant,
 }
+impl Drag {
+    pub fn move_to(&mut self, p: (f32, f32)) {
+        let now = Instant::now();
+        let dt = now.duration_since(self.sample).as_secs_f32();
+        if dt > 0.001 {
+            self.velocity = ((p.0 - self.pointer.0) / dt, (p.1 - self.pointer.1) / dt);
+            self.sample = now;
+        }
+        self.pointer = p;
+    }
+}
+
 #[derive(Clone, Copy)]
 struct Flight {
     cap: Cap,
     from: R,
     start: Instant,
-    valid: bool,
+    velocity: (f32, f32),
     lift: f32,
 }
 
@@ -39,9 +55,18 @@ pub fn blend(a: R, b: R, t: f32) -> R {
     let f = |x: f32, y: f32| x + (y - x) * t;
     r(f(a.x, b.x), f(a.y, b.y), f(a.w, b.w), f(a.h, b.h))
 }
-fn ease(t: f32) -> f32 {
-    let t = t.clamp(0., 1.);
-    t * t * (3. - 2. * t)
+// Closed-form spring displacement for a unit mass. A quick throw can
+// cross the target slightly. Slow drops and navigation settle critically.
+fn spring(delta: f32, velocity: f32, t: f32, fast: bool) -> (f32, f32) {
+    let decay = (-20. * t).exp();
+    let b = velocity + 20. * delta;
+    let (pos, speed) = if fast {
+        let (sin, cos) = (13. * t).sin_cos();
+        (delta * cos + b * sin / 13., b * cos - 13. * delta * sin)
+    } else {
+        (delta + b * t, b)
+    };
+    (pos * decay, (speed - 20. * pos) * decay)
 }
 
 #[derive(Default)]
@@ -60,6 +85,7 @@ pub struct Editor {
     pub reveal: Option<Cap>,
     scroll_target: f32,
     progress: f32,
+    speed: f32,
     last: Option<Instant>,
     pub drag: Option<Drag>,
     flight: Option<Flight>,
@@ -79,8 +105,11 @@ impl Editor {
     pub fn active(&self) -> bool {
         self.open || self.progress > 0.
     }
-    pub fn animated(&self) -> bool {
+    pub fn zooming(&self) -> bool {
         self.progress != self.open as u8 as f32
+    }
+    pub fn animated(&self) -> bool {
+        self.zooming()
             || self.flight.is_some()
             || self
                 .drag
@@ -94,19 +123,26 @@ impl Editor {
             .replace(now)
             .map_or(0., |t| now.duration_since(t).as_secs_f32());
         let target = self.open as u8 as f32;
-        let step = if reduced { 1. } else { dt / 0.45 };
-        self.progress += (target - self.progress).clamp(-step, step);
+        let (offset, speed) = spring(self.progress - target, self.speed, dt, false);
+        if reduced || offset.abs() < 0.002 && speed.abs() < 0.04 {
+            self.progress = target;
+            self.speed = 0.;
+        } else {
+            self.progress = target + offset;
+            self.speed = speed;
+        }
         if reduced || (self.scroll_target - self.scroll).abs() <= 0.1 {
             self.scroll = self.scroll_target;
         } else {
             self.scroll += (self.scroll_target - self.scroll) * (1. - (-dt * 24.).exp());
         }
-        if self.flight.is_some_and(|f| {
-            reduced || f.start.elapsed().as_secs_f32() >= if f.valid { 0.31 } else { 0.18 }
-        }) {
+        if self
+            .flight
+            .is_some_and(|f| reduced || f.start.elapsed().as_secs_f32() >= 0.40)
+        {
             self.flight = None;
         }
-        ease(self.progress)
+        self.progress
     }
     pub fn scroll_by(&mut self, delta: i32) {
         if self.drag.is_none() && !self.confirm {
@@ -123,8 +159,13 @@ impl Editor {
         self.scroll = x.clamp(0., self.limit);
         self.scroll_target = self.scroll;
     }
+    pub fn moving_cap(&self) -> Option<Cap> {
+        self.drag
+            .map(|d| d.cap)
+            .or_else(|| self.flight.map(|f| f.cap))
+    }
     pub fn floating(&self, c: Cap) -> bool {
-        self.drag.is_some_and(|d| d.cap == c) || self.flight.is_some_and(|f| f.cap == c)
+        self.moving_cap() == Some(c)
     }
     pub fn changed(&self) -> bool {
         self.session.layout != self.saved
@@ -141,7 +182,6 @@ impl Editor {
         }
         match cmd {
             Redo | Undo => self.session.next(cmd == Redo).is_some(),
-            Grab(c) => !self.floating(c),
             _ => true,
         }
     }
@@ -154,10 +194,16 @@ impl Editor {
         (self.items[c.index()], None)
     }
     fn begin(&mut self, cap: Cap, x: f32, y: f32) {
-        let (b, slot) = self.origin(cap);
-        if !b.has(x, y) || slot.is_none() && !self.tray.has(x, y) {
-            return;
-        }
+        let (origin, slot) = self.origin(cap);
+        let (b, lift) =
+            if let Some((_, b, lift)) = self.floating_rect(false).filter(|(c, _, _)| *c == cap) {
+                (b, lift)
+            } else {
+                if !origin.has(x, y) || slot.is_none() && !self.tray.has(x, y) {
+                    return;
+                }
+                (origin, 0.)
+            };
         self.flight = None;
         self.set_scroll(self.scroll);
         self.message.clear();
@@ -165,6 +211,10 @@ impl Editor {
             cap,
             slot,
             pointer: (x, y),
+            velocity: (0., 0.),
+            sample: Instant::now(),
+            height: b.h,
+            lift,
             grip: ((x - b.x) / b.w, (y - b.y) / b.h),
             start: Instant::now(),
         });
@@ -184,24 +234,15 @@ impl Editor {
     fn dragged(&self, drag: Drag, reduced: bool) -> (R, f32) {
         let (x, y) = drag.pointer;
         let (a, b) = drag.grip;
-        let lift = if reduced {
-            1.
+        let t = if reduced {
+            0.
         } else {
-            ease(drag.start.elapsed().as_secs_f32() / 0.15)
+            settle(drag.start.elapsed().as_secs_f32() / 0.16)
         };
-        let origin = self.origin(drag.cap).0;
-        let h = origin.h + (self.slots[0].h * 1.04 - origin.h) * lift;
+        let lift = drag.lift + (1. - drag.lift) * t;
+        let h = drag.height + (self.slots[0].h * 1.04 - drag.height) * t;
         let w = h * drag.cap.spec().quarters as f32 / 4.;
-        let rect = r(x - w * a, y - h * b - h * 0.055 * lift, w, h);
-        let rect = if let Some(i) = self.target() {
-            let dest = self.slots[i];
-            let proximity =
-                1. - ((x - dest.cx()).abs() / dest.w).max((y - dest.cy()).abs() / dest.h);
-            blend(rect, dest, 0.28 * ease(proximity))
-        } else {
-            rect
-        };
-        (rect, lift)
+        (r(x - w * a, y - h * b, w, h), lift)
     }
     pub fn floating_rect(&self, reduced: bool) -> Option<(Cap, R, f32)> {
         if let Some(drag) = self.drag {
@@ -211,24 +252,20 @@ impl Editor {
         let f = self.flight?;
         let time = f.start.elapsed().as_secs_f32();
         let dest = self.origin(f.cap).0;
-        let mut raised = dest;
-        raised.y -= dest.h * 0.055;
-        let (rect, lift) = if f.valid {
-            let seated = ease((time - 0.18) / 0.13);
-            (
-                blend(blend(f.from, raised, ease(time / 0.18)), dest, seated),
-                (f.lift + (1. - f.lift) * ease(time / 0.10)) * (1. - seated),
-            )
-        } else {
-            let t = ease(time / 0.18);
-            (blend(f.from, dest, t), f.lift * (1. - t))
-        };
-        Some((f.cap, rect, lift))
+        let (vx, vy) = f.velocity;
+        let fast = vx.hypot(vy) > 12. * dest.h;
+        let t = settle(time / 0.4);
+        let mut rect = blend(f.from, dest, t);
+        rect.x = dest.x + spring(f.from.x - dest.x, vx, time, fast).0;
+        rect.y = dest.y + spring(f.from.y - dest.y, vy, time, fast).0;
+        Some((f.cap, rect, f.lift * (1. - t)))
     }
     pub fn release(&mut self, point: Option<(f32, f32)>, reduced: bool) {
         let Some(mut drag) = self.drag else { return };
         if let Some(p) = point {
-            drag.pointer = p;
+            if p != drag.pointer {
+                drag.move_to(p);
+            }
             self.drag = Some(drag)
         }
         let (from, lift) = self.dragged(drag, reduced);
@@ -250,11 +287,20 @@ impl Editor {
             self.reveal = Some(cap)
         }
         if !reduced {
+            let limit = from.h * 18.;
+            let velocity = if point.is_none() || drag.sample.elapsed().as_millis() > 60 {
+                (0., 0.)
+            } else {
+                (
+                    drag.velocity.0.clamp(-limit, limit),
+                    drag.velocity.1.clamp(-limit, limit),
+                )
+            };
             self.flight = Some(Flight {
                 cap,
                 from,
                 start: Instant::now(),
-                valid,
+                velocity,
                 lift,
             })
         }
@@ -274,7 +320,7 @@ impl Editor {
             cap: m.cap,
             from,
             start: Instant::now(),
-            valid: true,
+            velocity: (0., 0.),
             lift: 0.,
         });
     }
@@ -329,6 +375,7 @@ impl App {
                 *c = Editor {
                     saved: c.saved,
                     progress: c.progress,
+                    speed: c.speed,
                     last: Some(Instant::now()),
                     ..Editor::default()
                 };
@@ -384,7 +431,10 @@ mod tests {
         a.render(&mut d);
         assert!(a.caps.open && a.board_bounds.w > before.w);
         assert!(a.board_bounds.bottom() < a.caps.tray.y && a.board_bounds.right() <= w as f32);
-        assert!(a.hits.iter().all(|h| matches!(h.act, Act::Caps(_))));
+        assert!(a
+            .hits
+            .iter()
+            .all(|h| matches!(h.act, Act::Caps(_) | Act::CheckUpdates | Act::OpenRelease)));
         (a, d)
     }
 
@@ -406,6 +456,10 @@ mod tests {
         let rgb = a.rgb_out();
         for i in 0..MOUNTS.len() {
             let original = a.caps.session.layout.at(i).unwrap();
+            if original == Win {
+                assert!(!a.caps.session.layout.tray().any(|c| c.fits(i)));
+                continue;
+            }
             let alt = a.caps.session.layout.tray().find(|c| c.fits(i)).unwrap();
             for (old, new) in [(original, alt), (alt, original)] {
                 let b = a.caps.slots[i];
@@ -497,6 +551,24 @@ mod tests {
         a.appearance.light = true;
         a.render(&mut d);
         assert!(a.caps.open && !a.caps.changed());
+    }
+    #[test]
+    fn throw_and_regrab_preserve_the_pointer_offset() {
+        let (mut a, mut d) = start(1366, 700);
+        a.reduced = false;
+        grab(&mut a, WhiteEsc);
+        let b = a.caps.tray;
+        a.cap_pointer(Some((b.cx(), b.cy())));
+        a.render(&mut d);
+        let (_, before, _) = a.caps.floating_rect(false).unwrap();
+        let pointer = (before.cx(), before.cy());
+        a.cap_command(Grab(WhiteEsc), pointer.0, pointer.1);
+        let (_, after, _) = a.caps.floating_rect(false).unwrap();
+        assert!(a.caps.drag.is_some());
+        assert!((before.cx() - after.cx()).abs() < 1.);
+        assert!((before.cy() - after.cy()).abs() < 1.);
+        assert!(spring(1., 0., 0.21, false).0 > 0.);
+        assert!(spring(1., 0., 0.21, true).0 < 0.);
     }
     #[test]
     fn reversal_and_rapid_history() {

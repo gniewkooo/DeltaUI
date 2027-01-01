@@ -26,7 +26,7 @@ use std::time::Instant;
 
 const FRAME_TIMER: usize = 2;
 const RGB_TIMER: usize = 3;
-const INSPECTOR_SECONDS: f32 = 0.140;
+const INSPECTOR_SECONDS: f32 = 0.40;
 
 struct Window {
     app: App,
@@ -209,13 +209,15 @@ impl Window {
                 let b = a.inspector.px();
                 let (x, y) = (b.left, b.top);
                 let (width, height) = (b.right - x, b.bottom - y);
-                let alpha = (205. + 50. * settle(t)).round() as u32;
+                let amount = settle(t);
+                let rise = ((1. - amount) * 13. * a.s).round() as i32;
+                let alpha = (152. + 103. * amount).round() as u32;
                 self.overlay.copy(&self.base, r(area.left as f32, area.top as f32,
                     (area.right - area.left) as f32, (area.bottom - area.top) as f32));
                 self.overlay.fill(a.inspector, ui.bg);
                 if unsafe {
-                    GdiAlphaBlend(self.overlay.dc, x, y, width, height, self.base.dc,
-                        x, y, width, height, alpha << 16)
+                    GdiAlphaBlend(self.overlay.dc, x, y + rise, width, height - rise, self.base.dc,
+                        x, y, width, height - rise, alpha << 16)
                 } != 0 {
                     source = self.overlay.dc;
                 }
@@ -324,6 +326,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 let dc = BeginPaint(h, &mut paint);
                 let mut b = Rect::default();
                 GetClientRect(h, &mut b);
+                let frame_start = Instant::now();
                 window.paint(dc, paint.area, b.right, b.bottom);
                 EndPaint(h, &paint);
                 // WM_TIMER has lower priority than input and posted worker results.
@@ -331,7 +334,8 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                     || window.reveal.is_some()
                     || window.app.popup.as_ref().is_some_and(Popup::animated)
                 {
-                    SetTimer(h, FRAME_TIMER, 16, 0);
+                    let elapsed = frame_start.elapsed().as_millis() as u32;
+                    SetTimer(h, FRAME_TIMER, 16u32.saturating_sub(elapsed).max(1), 0);
                 }
                 if window.rgb_running() && IsIconic(h) == 0 {
                     SetTimer(h, RGB_TIMER, 33, 0);
@@ -379,8 +383,8 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
                 a.dirty = true
             }
             0x8001 => a.finish(),
-            updates::AVAILABLE_MESSAGE => {
-                a.update_available = true;
+            updates::RESULT_MESSAGE => {
+                a.updates = updates::Status::from_message(w);
                 a.dirty = true;
             }
             7 => a.dirty = true,
@@ -454,7 +458,7 @@ unsafe extern "system" fn window_proc(h: H, msg: u32, w: usize, l: isize) -> isi
             }
             0x200 => {
                 if let Some(drag) = &mut a.caps.drag {
-                    drag.pointer = (x, y);
+                    drag.move_to((x, y));
                     a.dirty = true;
                 } else if a.drag.is_some() || a.selection_drag.is_some() {
                     a.drag_to(x, y)
@@ -558,7 +562,7 @@ fn create_window() -> H {
         CreateWindowExW(
             0,
             name.as_ptr(),
-            wide("DeltaUI").as_ptr(),
+            wide("DeltaUI Redesign").as_ptr(),
             0xcf0000,
             (sw - w) / 2,
             (sh - h) / 2,
@@ -584,7 +588,7 @@ fn main() {
         window.app.start(Job::Init);
         WINDOW.with(|v| *v.borrow_mut() = Some(window));
         ShowWindow(hwnd, 5);
-        updates::check_on_startup(hwnd);
+        updates::check_async(hwnd);
         let mut msg: Msg = std::mem::zeroed();
         while GetMessageW(&mut msg, 0, 0, 0) > 0 {
             TranslateMessage(&msg);

@@ -1,3 +1,4 @@
+use crate::{updates, cap_editor};
 use super::{hid::Keyboard, protocol::*};
 struct Mock {
     state: Profile,
@@ -449,7 +450,7 @@ fn lighting_follows_profile_across_keyboard_pages() {
             app.render(&mut canvas);
             let cap = app.hits.iter().find(|hit| hit.act == Act::Key(17)).unwrap().rect;
             let pixels = canvas.pixels();
-            for (key, plastic) in [(17, 0xe1e6eb), (9, 0xb5b5b7)] {
+            for (key, plastic) in [(17, 0xe1e6eb), (9, crate::keycaps::GREY)] {
                 let rect = app.hits.iter().find(|hit| hit.act == Act::Key(key)).unwrap().rect;
                 let x = rect.cx() as usize;
                 // Sample the plastic well inside the bevel and below the legend.
@@ -526,6 +527,9 @@ fn native_render() -> std::io::Result<()> {
     std::fs::create_dir_all(&path)?;
     for (w, h, page, tab, theme) in [
         (1920, 960, 1, 0, None),
+        (1920, 960, 2, 1, None),
+        (1366, 700, 2, 1, None),
+        (744, 551, 2, 1, None),
         (1673, 879, 1, 0, None),
         (1366, 700, 1, 1, None),
         (1366, 700, 2, 0, None),
@@ -542,13 +546,36 @@ fn native_render() -> std::io::Result<()> {
         let mut out = Surface::new(w, h);
         window.app.page = page;
         window.app.tab = tab;
+        window.app.updates = updates::Status::Current;
+        let editor = crate::keycaps::SUPPORTED && page == 2 && tab == 1;
+        if editor {
+            window.app.cap_command(cap_editor::Command::Open, 0., 0.);
+            window.app.reduced = true;
+        }
         if let Some((light, preset)) = theme {
             window.app.appearance.light = light;
             window.app.appearance.preset = preset;
         }
         let area = r(0., 0., w as f32, h as f32).px();
         window.paint(out.dc, area, w, h);
-        if w == 1920 {
+        if editor {
+            window.app.reduced = false;
+            window.app.cap_command(cap_editor::Command::Back, 0., 0.);
+            let mut times = Vec::new();
+            for _ in 0..24 {
+                if !window.app.caps.zooming() { break; }
+                window.app.dirty = true;
+                let start = Instant::now();
+                window.paint(out.dc, area, w, h);
+                unsafe { GdiFlush(); }
+                times.push(start.elapsed().as_micros());
+            }
+            times.sort();
+            println!("Zoom {w} CPU us median {} p95 {}", times[times.len()/2], times[times.len()*95/100]);
+            window.app.reduced = true;
+            window.app.cap_command(cap_editor::Command::Open, 0., 0.);
+            window.paint(out.dc, area, w, h);
+        } else if w == 1920 {
             let a = &mut window.app;
             let b = a
                 .hits
@@ -583,6 +610,7 @@ fn native_render() -> std::io::Result<()> {
         }
         let name = match theme {
             Some((light, preset)) => format!("{w}-{page}-{}-{preset}.bmp", if light { "light" } else { "dark" }),
+            None if editor => format!("{w}-editor.bmp"),
             None => format!("{w}-{page}.bmp"),
         };
         let mut file = std::fs::File::create(path.join(name))?;
@@ -1372,4 +1400,25 @@ fn appearance_changes_through_settings_without_editing_keyboard_profile() {
     assert_eq!(app.profile.blocks, profile);
     assert_eq!(canvas.pixels()[0] & 0xffffff, app.appearance.palette().panel);
     assert_ne!(canvas.pixels()[0] & 0xffffff, initial_bg);
+}
+
+
+#[test]
+fn update_actions_follow_the_check_result() {
+    let mut a = App::new(0);
+    let mut d = Surface::new(744, 551);
+    for (state, action) in [
+        (updates::Status::Checking, None),
+        (updates::Status::from_message(0), Some(Act::CheckUpdates)),
+        (updates::Status::from_message(1), Some(Act::CheckUpdates)),
+        (updates::Status::from_message(2), Some(Act::OpenRelease)),
+    ] {
+        a.updates = state;
+        a.render(&mut d);
+        let hit = a.hits.iter().find(|h| matches!(h.act, Act::CheckUpdates | Act::OpenRelease));
+        assert_eq!(hit.map(|h| h.act), action);
+        if let Some(h) = hit {
+            assert!(a.enabled_action(h.act) && h.rect.bottom() <= 58.);
+        }
+    }
 }

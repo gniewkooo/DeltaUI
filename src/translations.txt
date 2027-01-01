@@ -218,7 +218,12 @@ White Shift|Biały Shift|Weißes Shift|Maj blanc|Белый Shift|Shift blanco
 Grey Shift|Szary Shift|Graues Shift|Maj gris|Серый Shift|Shift gris
 White Enter|Biały Enter|Weißes Enter|Entrée blanche|Белый Enter|Enter blanco
 Grey Enter|Szary Enter|Graues Enter|Entrée grise|Серый Enter|Enter gris
-Grey spacebar|Szara spacja|Graue Leertaste|Espace grise|Серый пробел|Espacio gris
-White spacebar|Biała spacja|Weiße Leertaste|Espace blanche|Белый пробел|Espacio blanco
+Printed spacebar|Spacja z nadrukiem|Leertaste mit Aufdruck|Espace imprimée|Пробел с рисунком|Espacio con diseño
+Shine-through spacebar|Spacja podświetlana|Beleuchtete Leertaste|Espace rétroéclairée|Пробел с подсветкой|Espacio retroiluminado
 Left Shift|Lewy Shift|Linke Umschalttaste|Maj gauche|Левый Shift|Mayús izq.
 Space|Spacja|Leertaste|Espace|Пробел|Espacio
+Checking for updates…|Sprawdzanie aktualizacji…|Suche nach Updates…|Recherche de mises à jour…|Проверка обновлений…|Buscando actualizaciones…
+Check failed|Błąd sprawdzania|Prüfung fehlgeschlagen|Échec de la vérification|Ошибка проверки|Error de comprobación
+Up to date|Wersja aktualna|Aktuell|À jour|Обновлений нет|Al día
+View release|Zobacz wydanie|Zum Release|Voir la version|Открыть выпуск|Ver versión
+Check updates|Sprawdź teraz|Jetzt prüfen|Vérifier|Проверить|Comprobar

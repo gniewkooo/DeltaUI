@@ -5,37 +5,62 @@ use crate::{
 };
 
 pub(super) fn plastic(d: &mut Surface, b: R, u: f32, base: Color) {
-    // Use pitch for the side wall thickness, also on the wide keys.
-    d.shade(b, 0.105 * u, |x, y| {
-        let left = x * b.w / u;
-        let right = (1. - x) * b.w / u;
-        let edge = left.min(right);
-        let side = (1. - edge / 0.09).max(0.);
-        let corner = (1. - edge / 0.185).max(0.);
-        let front = ((y + 0.145 * corner * corner - 0.795) / 0.065).clamp(0., 1.);
-        let shadow =
-            (side * if left < right { 0.16 } else { 0.31 }).max(front * (0.18 + 0.62 * (y - 0.80)));
-        let highlight = (1. - y / 0.12).max(0.) * 0.38 + (1. - left / 0.06).max(0.) * 0.15;
-        mix(mix(base, 0x24232a, shadow), 0xffffff, highlight)
+    // CSA: a broad rounded dish over a tapered skirt. Keep the wall width
+    // independent of key length. Light comes from the upper left.
+    d.shade(b, 0.065 * u, |x, y| {
+        let edge = x.min(1. - x) * b.w / u;
+        let side = 0.082 - edge;
+        let front = y - 0.805;
+        let back = 0.048 - y;
+        let end = front.max(back);
+        let radius = 0.15;
+        let dx = (side + radius).max(0.);
+        let dy = (end + radius).max(0.);
+        let rim = (dx * dx + dy * dy).sqrt() - radius;
+        if rim < -0.024 {
+            let bowl = ((0.39 - y) * 0.18).max(0.) + (0.25 - edge).max(0.) * 0.14;
+            return mix(base, 0x393844, bowl);
+        }
+        let wall = (rim / 0.043 + 0.48).clamp(0., 1.);
+        let slope = if x < 0.5 { 0.13 } else { 0.27 };
+        let end_shade = if front > back {
+            0.22 + 0.65 * front
+        } else {
+            -0.42
+        };
+        let shade = slope + (end_shade - slope) * dy / (dx + dy).max(0.001);
+        let shine = (1. - (rim / 0.024).abs()).max(0.) * (0.17 - 0.12 * y);
+        let amount = shade * wall - shine;
+        mix(
+            base,
+            if amount < 0. { 0xffffff } else { 0x20202a },
+            amount.abs(),
+        )
     });
+}
+
+pub(super) fn legend_rect(b: R, u: f32) -> R {
+    r(b.x, b.y - 0.025 * u, b.w, 0.43 * u)
+}
+
+// An outlined capsule uses the same stroke on straight and diagonal marks.
+fn mark(d: &mut Surface, x: f32, y: f32, dx: f32, dy: f32, u: f32, ink: Color, base: Color) {
+    for (width, color) in [(0.117, ink), (0.073, base)] {
+        d.line(x, y, x + dx * u, y + dy * u, width * u, color);
+    }
 }
 
 pub(super) fn face(d: &mut Surface, b: R, u: f32, c: Cap, ink: Color, pressed: bool) {
     let spec = c.spec();
-    let base = if pressed {
-        mix(spec.plastic, 0x303038, 0.43)
-    } else {
-        spec.plastic
-    };
-    let base = if pressed && spec.plastic == crate::keycaps::WHITE {
-        0x90939a
-    } else {
-        base
+    let base = match (pressed, spec.plastic) {
+        (false, plastic) => plastic,
+        (true, crate::keycaps::WHITE) => 0x90939a,
+        (true, plastic) => mix(plastic, 0x303038, 0.43),
     };
     plastic(d, b, u, base);
     let center = b.cx();
-    let cy = b.y + 0.30 * b.h;
-    let text = r(b.x, cy - u * 0.215, b.w, u * 0.43);
+    let text = legend_rect(b, u);
+    let cy = text.cy();
     let size = legend_size(u);
     match spec.light {
         Light::Text(s) => d.legend(text, s, size, ink),
@@ -74,36 +99,34 @@ pub(super) fn face(d: &mut Surface, b: R, u: f32, c: Cap, ink: Color, pressed: b
             d.round(slit.inset(-u * 0.018), 0.05 * u, mix(base, ink, 0.33));
             d.round(slit, u * 0.032, ink);
         }
-        Light::Opaque => {
-            let y = b.y + b.h * 0.40;
-            let line = mix(base, 0x313137, 0.55);
-            let stroke = (u * 0.022).max(0.7);
-            for x in [b.x + u * 0.23, b.right() - u * 0.61] {
-                d.ring(
-                    r(x, y - u * 0.058, u * 0.38, u * 0.116),
-                    u * 0.06,
-                    stroke,
-                    line,
-                );
+        Light::PrintedStart => {
+            let line = mix(base, 0x555d6d, 0.59);
+            let y = b.y + 0.42 * b.h;
+            d.legend(r(b.x, y - 0.22 * u, b.w, 0.44 * u), "START", 0.34 * u, line);
+            for sign in [-1., 1.] {
+                for vertical in [-1., 1.] {
+                    mark(
+                        d,
+                        center + sign * 0.74 * u,
+                        y + vertical * 0.12 * u,
+                        sign * 0.13,
+                        vertical * 0.13,
+                        u,
+                        line,
+                        base,
+                    );
+                }
+            }
+        }
+        Light::PrintedSpace => {
+            let y = b.y + b.h * 0.43;
+            let line = mix(base, 0xf1f4ff, 0.58);
+            for x in [b.x + u * 0.28, b.right() - u * 0.55] {
+                mark(d, x, y, 0.27, 0., u, line, base);
             }
             for n in 0..3 {
                 let x = b.right() - u * (1.55 - n as f32 * 0.224);
-                d.line(
-                    x,
-                    y + u * 0.15,
-                    x + u * 0.30,
-                    y - u * 0.15,
-                    stroke * 3.9,
-                    line,
-                );
-                d.line(
-                    x,
-                    y + u * 0.15,
-                    x + u * 0.30,
-                    y - u * 0.15,
-                    stroke * 2.,
-                    base,
-                );
+                mark(d, x, y + u * 0.15, 0.30, -0.30, u, line, base);
             }
         }
     }
@@ -164,7 +187,7 @@ pub(super) fn geometry(w: f32, h: f32, head: f32, s: f32) -> (R, R) {
     let pad = (w * 0.045).min(100. * s);
     let bar = r(pad, h - 140. * s, w - 2. * pad, 108. * s);
     let bottom = bar.y - 30. * s;
-    let free = bottom - head - FADE;
+    let free = bottom - head - 8. * s;
     let pitch = ((w - 2. * pad) / 19.44).min(free / (7.48 + CABLE_HEIGHT / PHOTO_PITCH));
     let bw = 19.44 * pitch;
     let bh = 7.48 * pitch;
@@ -337,18 +360,38 @@ impl App {
         }
         if !self.caps.confirm {
             if let Some((c, b, lift)) = self.caps.floating_rect(self.reduced) {
-                let mut shade = b;
-                shade.y += b.h * (0.04 + 0.11 * lift);
-                shade.x += b.h * 0.055 * lift;
-                for step in (1..=5).rev() {
-                    let outer = shade.inset(-b.h * step as f32 * 0.025 * lift);
-                    d.tint(outer, 0x0b0c11, 0.035 + 0.055 * lift)
+                let shadow = r(
+                    b.x + b.h * 0.046 * lift,
+                    b.y + b.h * (0.07 + 0.11 * lift),
+                    b.w,
+                    b.h * 0.92,
+                );
+                let blur = b.h * (0.045 + 0.105 * lift);
+                let area = shadow.inset(-blur).px();
+                let (w, h) = (d.w, d.h);
+                let pixels = d.pixels();
+                for y in area.top.max(0)..area.bottom.min(h) {
+                    let dy = ((y as f32 - shadow.cy()).abs() - shadow.h * 0.39).max(0.);
+                    for x in area.left.max(0)..area.right.min(w) {
+                        let dx =
+                            ((x as f32 - shadow.cx()).abs() - shadow.w * 0.5 + b.h * 0.1).max(0.);
+                        let dist = (dx * dx + dy * dy).sqrt() - b.h * 0.1;
+                        let p = &mut pixels[(y * w + x) as usize];
+                        *p = mix(
+                            *p,
+                            0x0b0c11,
+                            0.32 * (0.5 - dist / (2. * blur)).clamp(0., 1.),
+                        );
+                    }
                 }
                 let ink = MOUNTS
                     .iter()
                     .position(|m| m.position == c.spec().position)
                     .map_or(0x48484a, |i| self.caps.ink[i]);
                 face(d, b.inset(b.h * 0.037), b.h, c, ink, false);
+                if self.caps.drag.is_none() {
+                    self.hit(b, Caps(Grab(c)), c.spec().name);
+                }
             }
         }
     }
@@ -381,19 +424,19 @@ fn small_triangles_point_in_all_four_directions() {
 
 #[cfg(all(test, not(feature = "custom-keyboard")))]
 #[test]
-fn only_white_space_has_a_light_slot_in_both_previews() {
+fn only_shine_through_space_has_a_light_slot_in_both_previews() {
     use crate::keycaps::{Move, Session};
     let mut a = App::new(0);
     let mut d = Surface::new(1050, 410);
     a.edit("effect 5 0\ncolor 255 0 0\nmulti 5 0".into());
     let mut s = Session::default();
-    for white in [false, true] {
-        if white {
-            for cap in [Cap::GreySpace, Cap::WhiteSpace] {
+    for lit_space in [false, true] {
+        if lit_space {
+            for cap in [Cap::PrintedSpacebar, Cap::LitSpacebar] {
                 assert!(s.transfer(Move {
                     cap,
                     slot: 4,
-                    install: cap == Cap::WhiteSpace
+                    install: cap == Cap::LitSpacebar
                 }));
             }
         }
@@ -401,12 +444,28 @@ fn only_white_space_has_a_light_slot_in_both_previews() {
         for (mini, u) in [(true, 16.), (false, 52.)] {
             a.board(&mut d, r(0., 0., 19.44 * u, 7.48 * u), mini, false);
             let x = ((0.62 + 3.75 + 3.125) * u) as usize;
-            let y = ((0.61 + 5.26 + 0.32) * u) as usize;
+            let y = ((0.61 + 5.26 + 0.22) * u) as usize;
             let lit = (y - 2..=y + 2).any(|row| {
                 let [_, red, green, _] = d.pixels()[row * 1050 + x].to_be_bytes();
                 red.saturating_sub(green) > 42
             });
-            assert_eq!(lit, white, "mini {mini}");
+            assert_eq!(lit, lit_space, "mini {mini}");
         }
     }
+}
+
+#[test]
+fn printed_marks_do_not_follow_the_led() {
+    let mut surface = Surface::new(420, 64);
+    for cap in [Cap::CustomStart, Cap::PrintedSpacebar] {
+        let b = r(0., 0., cap.spec().quarters as f32 * 16., 64.);
+        let mut render = |ink| {
+            surface.pixels().fill(0);
+            face(&mut surface, b, 64., cap, ink, false);
+            surface.pixels().to_vec()
+        };
+        assert_eq!(render(0xff0000), render(0x00ff00));
+    }
+    assert_eq!(Cap::LitSpacebar.spec().plastic, crate::keycaps::GREY);
+    assert_eq!(Cap::PrintedSpacebar.spec().plastic, crate::keycaps::GREY);
 }
