@@ -602,12 +602,9 @@ impl App {
         let slot = usize::from(mini);
         // Reuse the last supersampled layer during motion. Resolve a fresh
         // frame at rest, or when the lifted key or its drop target changes.
-        let moving = self.caps.moving_cap().map(|c| (self.caps.session.layout, c, self.caps.target()));
-        let reuse = if moving.is_some() {
-            d.moving == moving
-        } else {
-            self.caps.zooming() && d.moving.is_none()
-        };
+        let moving = self.caps.moving_cap()
+            .map(|c| (self.caps.session.layout, c, self.caps.target()));
+        let reuse = d.moving == moving && (moving.is_some() || self.caps.zooming());
         if reuse && d.scale_board(slot, bounds) {
             if !mini && self.caps.open {
                 for (i, m) in MOUNTS.iter().enumerate() {
