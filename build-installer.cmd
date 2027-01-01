@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0" || exit /b 1
-if not exist "bin\DeltaUI.exe" (
+if not exist "bin\DeltaUI_Redesign.exe" (
   echo Run build.cmd before building the installer.
   exit /b 1
 )
@@ -30,4 +30,4 @@ rem Select both the compiler and libraries explicitly, even in an x64 prompt.
 set "LIB=%VCToolsInstallDir%lib\x86;%WindowsSdkDir%Lib\%WindowsSDKVersion%um\x86;%WindowsSdkDir%Lib\%WindowsSDKVersion%ucrt\x86"
 "%VCToolsInstallDir%bin\Hostx64\x86\cl.exe" /nologo /O2 /MT /LD /Fo"bin\LicenseScroll.obj" "installer\LicenseScroll.c" /link /MACHINE:X86 /EXPORT:Watch /OUT:"bin\LicenseScroll.dll" /IMPLIB:"bin\LicenseScroll.lib" user32.lib || exit /b 1
 makensis /WX "installer\DeltaUI-Setup.nsi" || exit /b 1
-echo Built bin\DeltaUI-Setup.exe
+echo Built bin\DeltaUI_Redesign-Setup.exe

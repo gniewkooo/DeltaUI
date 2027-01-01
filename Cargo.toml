@@ -20,5 +20,5 @@ codegen-units = 1
 winres = "0.1"
 
 [[bin]]
-name = "DeltaUI"
+name = "DeltaUI_Redesign"
 path = "src/main.rs"

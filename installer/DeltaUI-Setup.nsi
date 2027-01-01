@@ -7,22 +7,22 @@
 !addplugindir "..\bin"
 
 !ifndef APP_EXE
-  !define APP_EXE "..\bin\DeltaUI.exe"
+  !define APP_EXE "..\bin\DeltaUI_Redesign.exe"
 !endif
 
 !ifndef APP_VERSION
   !define APP_VERSION "1.1.0"
 !endif
 
-!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DeltaUI"
+!define UNINSTALL_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\DeltaUI_Redesign"
 
-Name "DeltaUI"
-OutFile "..\bin\DeltaUI-Setup.exe"
-InstallDir "$LOCALAPPDATA\Programs\DeltaUI"
+Name "DeltaUI Redesign"
+OutFile "..\bin\DeltaUI_Redesign-Setup.exe"
+InstallDir "$LOCALAPPDATA\Programs\DeltaUI_Redesign"
 RequestExecutionLevel user
 
 VIProductVersion "${APP_VERSION}.0"
-VIAddVersionKey /LANG=1045 "ProductName" "DeltaUI"
+VIAddVersionKey /LANG=1045 "ProductName" "DeltaUI Redesign"
 VIAddVersionKey /LANG=1045 "FileDescription" "Instalator DeltaUI"
 VIAddVersionKey /LANG=1045 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1045 "LegalCopyright" "Copyright (c) 2026 Gniewomir Makowski"
@@ -220,12 +220,12 @@ LangString RemoveProfilesError ${LANG_FRENCH} "Certains profils exportés n’on
 LangString RemoveProfilesError ${LANG_RUSSIAN} "Не удалось удалить некоторые экспортированные профили из папки программы."
 LangString RemoveProfilesError ${LANG_SPANISH} "No se pudieron eliminar todos los perfiles exportados de la carpeta del programa."
 
-LangString RemoveProgramError ${LANG_POLISH} "Nie można usunąć DeltaUI.exe. Zamknij DeltaUI i spróbuj ponownie."
-LangString RemoveProgramError ${LANG_ENGLISH} "DeltaUI.exe could not be deleted. Close DeltaUI and try again."
-LangString RemoveProgramError ${LANG_GERMAN} "DeltaUI.exe konnte nicht gelöscht werden. Schließen Sie DeltaUI und versuchen Sie es erneut."
-LangString RemoveProgramError ${LANG_FRENCH} "Impossible de supprimer DeltaUI.exe. Fermez DeltaUI et réessayez."
-LangString RemoveProgramError ${LANG_RUSSIAN} "Не удалось удалить DeltaUI.exe. Закройте DeltaUI и повторите попытку."
-LangString RemoveProgramError ${LANG_SPANISH} "No se pudo eliminar DeltaUI.exe. Cierra DeltaUI y vuelve a intentarlo."
+LangString RemoveProgramError ${LANG_POLISH} "Nie można usunąć DeltaUI_Redesign.exe. Zamknij DeltaUI i spróbuj ponownie."
+LangString RemoveProgramError ${LANG_ENGLISH} "DeltaUI_Redesign.exe could not be deleted. Close DeltaUI and try again."
+LangString RemoveProgramError ${LANG_GERMAN} "DeltaUI_Redesign.exe konnte nicht gelöscht werden. Schließen Sie DeltaUI und versuchen Sie es erneut."
+LangString RemoveProgramError ${LANG_FRENCH} "Impossible de supprimer DeltaUI_Redesign.exe. Fermez DeltaUI et réessayez."
+LangString RemoveProgramError ${LANG_RUSSIAN} "Не удалось удалить DeltaUI_Redesign.exe. Закройте DeltaUI и повторите попытку."
+LangString RemoveProgramError ${LANG_SPANISH} "No se pudo eliminar DeltaUI_Redesign.exe. Cierra DeltaUI y vuelve a intentarlo."
 
 LangString RemoveLicenseError ${LANG_POLISH} "Nie można usunąć pliku licencji DeltaUI."
 LangString RemoveLicenseError ${LANG_ENGLISH} "The DeltaUI license file could not be deleted."
@@ -255,12 +255,12 @@ LangString RemoveRegistrationError ${LANG_FRENCH} "Impossible de retirer DeltaUI
 LangString RemoveRegistrationError ${LANG_RUSSIAN} "Не удалось удалить DeltaUI из списка установленных приложений."
 LangString RemoveRegistrationError ${LANG_SPANISH} "No se pudo quitar DeltaUI de la lista de aplicaciones instaladas."
 
-LangString WriteProgramError ${LANG_POLISH} "Nie można zapisać DeltaUI.exe. Zamknij DeltaUI i spróbuj ponownie."
-LangString WriteProgramError ${LANG_ENGLISH} "DeltaUI.exe could not be saved. Close DeltaUI and try again."
-LangString WriteProgramError ${LANG_GERMAN} "DeltaUI.exe konnte nicht gespeichert werden. Schließen Sie DeltaUI und versuchen Sie es erneut."
-LangString WriteProgramError ${LANG_FRENCH} "Impossible d’enregistrer DeltaUI.exe. Fermez DeltaUI et réessayez."
-LangString WriteProgramError ${LANG_RUSSIAN} "Не удалось сохранить DeltaUI.exe. Закройте DeltaUI и повторите попытку."
-LangString WriteProgramError ${LANG_SPANISH} "No se pudo guardar DeltaUI.exe. Cierra DeltaUI y vuelve a intentarlo."
+LangString WriteProgramError ${LANG_POLISH} "Nie można zapisać DeltaUI_Redesign.exe. Zamknij DeltaUI i spróbuj ponownie."
+LangString WriteProgramError ${LANG_ENGLISH} "DeltaUI_Redesign.exe could not be saved. Close DeltaUI and try again."
+LangString WriteProgramError ${LANG_GERMAN} "DeltaUI_Redesign.exe konnte nicht gespeichert werden. Schließen Sie DeltaUI und versuchen Sie es erneut."
+LangString WriteProgramError ${LANG_FRENCH} "Impossible d’enregistrer DeltaUI_Redesign.exe. Fermez DeltaUI et réessayez."
+LangString WriteProgramError ${LANG_RUSSIAN} "Не удалось сохранить DeltaUI_Redesign.exe. Закройте DeltaUI и повторите попытку."
+LangString WriteProgramError ${LANG_SPANISH} "No se pudo guardar DeltaUI_Redesign.exe. Cierra DeltaUI y vuelve a intentarlo."
 
 LangString WriteRegistrationError ${LANG_POLISH} "Nie można ukończyć rejestracji DeltaUI. Uruchom instalator i wybierz Napraw."
 LangString WriteRegistrationError ${LANG_ENGLISH} "DeltaUI registration could not be completed. Run Setup and choose Repair."
@@ -278,14 +278,14 @@ Function .onInit
     Quit
   ${EndIf}
   SetRegView 64
-  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\DeltaUI"
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\DeltaUI_Redesign"
   StrCpy $KeepProfiles ${BST_CHECKED}
   StrCpy $Action "install"
   StrCpy $Installed 0
   ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "InstallLocation"
   ${If} $0 == $INSTDIR
   ${OrIf} ${FileExists} "$INSTDIR\Uninstall.exe"
-  ${OrIf} ${FileExists} "$INSTDIR\DeltaUI.exe"
+  ${OrIf} ${FileExists} "$INSTDIR\DeltaUI_Redesign.exe"
     StrCpy $Installed 1
     StrCpy $Action "repair"
   ${EndIf}
@@ -302,10 +302,10 @@ Function FinishInstallOnly
 FunctionEnd
 
 Function CreateDesktopShortcut
-  ${IfNot} ${FileExists} "$DESKTOP\DeltaUI.lnk"
+  ${IfNot} ${FileExists} "$DESKTOP\DeltaUI Redesign.lnk"
     ClearErrors
     SetOutPath "$INSTDIR"
-    CreateShortCut "$DESKTOP\DeltaUI.lnk" "$INSTDIR\DeltaUI.exe"
+    CreateShortCut "$DESKTOP\DeltaUI Redesign.lnk" "$INSTDIR\DeltaUI_Redesign.exe"
     ${IfNot} ${Errors}
       WriteRegDWORD HKCU "${UNINSTALL_KEY}" "DesktopShortcut" 1
     ${EndIf}
@@ -337,7 +337,7 @@ Function un.onInit
   ${OrIf} $0 == ${LANG_SPANISH}
     StrCpy $LANGUAGE $0
   ${EndIf}
-  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\DeltaUI"
+  StrCpy $INSTDIR "$LOCALAPPDATA\Programs\DeltaUI_Redesign"
   StrCpy $KeepProfiles ${BST_CHECKED}
   StrCpy $Action "remove"
 FunctionEnd
@@ -463,8 +463,8 @@ FunctionEnd
 !macroend
 
 !macro WaitForProgramFile
-  ${While} ${FileExists} "$INSTDIR\DeltaUI.exe"
-    System::Call 'kernel32::CreateFileW(w "$INSTDIR\DeltaUI.exe", i 0x40000000, i 0, p 0, i 3, i 0x80, p 0) p.r0'
+  ${While} ${FileExists} "$INSTDIR\DeltaUI_Redesign.exe"
+    System::Call 'kernel32::CreateFileW(w "$INSTDIR\DeltaUI_Redesign.exe", i 0x40000000, i 0, p 0, i 3, i 0x80, p 0) p.r0'
     ${If} $0 != -1
       System::Call 'kernel32::CloseHandle(p r0)'
       ${ExitWhile}
@@ -477,7 +477,7 @@ FunctionEnd
 !macroend
 
 !macro RemoveProgram
-  !insertmacro DeleteFile "$INSTDIR\DeltaUI.exe" "$(RemoveProgramError)"
+  !insertmacro DeleteFile "$INSTDIR\DeltaUI_Redesign.exe" "$(RemoveProgramError)"
   !insertmacro RemoveExports
   !insertmacro DeleteFile "$INSTDIR\LICENSE" "$(RemoveLicenseError)"
   !insertmacro DeleteFile "$INSTDIR\README.md" "$(RemoveLicenseError)"
@@ -489,9 +489,9 @@ FunctionEnd
   ClearErrors
   ReadRegDWORD $0 HKCU "${UNINSTALL_KEY}" "DesktopShortcut"
   ${If} $0 == 1
-    !insertmacro DeleteFile "$DESKTOP\DeltaUI.lnk" "$(RemoveShortcutError)"
+    !insertmacro DeleteFile "$DESKTOP\DeltaUI Redesign.lnk" "$(RemoveShortcutError)"
   ${EndIf}
-  !insertmacro DeleteFile "$SMPROGRAMS\DeltaUI.lnk" "$(RemoveShortcutError)"
+  !insertmacro DeleteFile "$SMPROGRAMS\DeltaUI Redesign.lnk" "$(RemoveShortcutError)"
   !insertmacro DeleteFile "$INSTDIR\Uninstall.exe" "$(RemoveUninstallerError)"
   EnumRegValue $0 HKCU "${UNINSTALL_KEY}" 0
   ${If} $0 != ""
@@ -511,13 +511,13 @@ Section
   ${Else}
     SetOutPath "$INSTDIR"
     ${If} $Action == "reinstall"
-      !insertmacro DeleteFile "$INSTDIR\DeltaUI.exe" "$(RemoveProgramError)"
+      !insertmacro DeleteFile "$INSTDIR\DeltaUI_Redesign.exe" "$(RemoveProgramError)"
     ${EndIf}
 
     AllowSkipFiles off
     SetOverwrite on
     ClearErrors
-    File /oname=DeltaUI.exe "${APP_EXE}"
+    File /oname=DeltaUI_Redesign.exe "${APP_EXE}"
     !insertmacro CheckError "$(WriteProgramError)"
 
     ClearErrors
@@ -534,11 +534,11 @@ Section
     SetOutPath "$INSTDIR"
     ClearErrors
     WriteUninstaller "$INSTDIR\Uninstall.exe"
-    CreateShortCut "$SMPROGRAMS\DeltaUI.lnk" "$INSTDIR\DeltaUI.exe"
-    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "DeltaUI"
+    CreateShortCut "$SMPROGRAMS\DeltaUI Redesign.lnk" "$INSTDIR\DeltaUI_Redesign.exe"
+    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayName" "DeltaUI Redesign"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayVersion" "${APP_VERSION}"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallLocation" "$INSTDIR"
-    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\DeltaUI.exe"
+    WriteRegStr HKCU "${UNINSTALL_KEY}" "DisplayIcon" "$INSTDIR\DeltaUI_Redesign.exe"
     WriteRegStr HKCU "${UNINSTALL_KEY}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "QuietUninstallString" '"$INSTDIR\Uninstall.exe" /S'
     WriteRegStr HKCU "${UNINSTALL_KEY}" "InstallerLanguage" $LANGUAGE

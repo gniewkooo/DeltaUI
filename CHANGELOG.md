@@ -2,6 +2,13 @@
 
 ## Niewydane
 
+### DeltaUI Redesign
+
+- Pasek u góry pokazuje wersję i wynik sprawdzenia aktualizacji. Pozwala ponowić próbę lub otworzyć najnowsze wydanie na GitHubie.
+- Biała nakładka START pasuje do lewego Shiftu albo Entera. Obie szare spacje i profil nakładek odzwierciedlają fizyczny zestaw.
+- Dodano osobne zagłębienia obudowy, przewód z wersji v24 oraz płynne przejścia edytora z możliwością ponownego chwycenia nakładki.
+- Instalator i aplikacja otrzymały nazwę DeltaUI_Redesign. Weryfikacja Defenderem obejmuje także proces publikacji wydania.
+
 ### Nawigacja i ustawienia
 
 - Oświetlenie jest domyślnym widokiem po uruchomieniu. Odczyt urządzenia i aktywacja profilu ze Startu są dostępne w Ustawieniach.

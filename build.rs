@@ -75,7 +75,7 @@ fn main() {
             .set("LegalCopyright", "Copyright (c) 2026 Gniewomir Makowski")
             .set("ProductName", "DeltaUI")
             .set("FileDescription", "DeltaUI keyboard configurator")
-            .set("OriginalFilename", "DeltaUI.exe")
+            .set("OriginalFilename", "DeltaUI_Redesign.exe")
             .set_icon(icon.to_str().expect("Icon path"))
             .compile()
             .expect("Cannot compile DeltaUI resources");

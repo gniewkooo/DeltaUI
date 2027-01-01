@@ -13,5 +13,5 @@ set "PATH=%portable%\bin;%portable%\lib\rustlib\x86_64-pc-windows-gnu\bin;C:\msy
 cargo test --locked %* || exit /b 1
 cargo build --locked --release %* || exit /b 1
 if not exist bin mkdir bin
-copy /y "target\release\DeltaUI.exe" "bin\DeltaUI.exe" >nul || exit /b 1
-echo Built bin\DeltaUI.exe
+copy /y "target\release\DeltaUI_Redesign.exe" "bin\DeltaUI_Redesign.exe" >nul || exit /b 1
+echo Built bin\DeltaUI_Redesign.exe

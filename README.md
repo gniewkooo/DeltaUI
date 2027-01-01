@@ -8,7 +8,7 @@ wymagają osobnej definicji urządzenia i wariantu kompilacji.
 
 ## Uruchomienie
 
-Po kompilacji uruchom `bin\DeltaUI.exe`. Repozytorium zawiera kod źródłowy.
+Po kompilacji uruchom `bin\DeltaUI_Redesign.exe`. Repozytorium zawiera kod źródłowy.
 Pliki EXE i katalog `bin` nie są częścią źródeł. Do działania wystarczy zbudowany
 plik EXE. Program tworzy własne okno Win32, rysuje interfejs w Rust i komunikuje
 się z klawiaturą przez systemowy interfejs HID. Konfigurowanie klawiatury działa offline. Połączenie z internetem służy do
@@ -39,7 +39,9 @@ wygląd efektów urządzenia i działa także na danych przykładowych.
 
 Wybierz **Oświetlenie → Zmień nakładkę klawisza**. Przeciągnij nakładkę z klawiatury
 na środek dolnego panelu, a następnie przeciągnij zamiennik na odsłonięty przełącznik.
-Dostępne pozycje to Esc, lewy Shift, Enter, Start i spacja. Kółko myszy przewija
+Biały START z nadrukiem pasuje do lewego Shiftu lub Entera. W zestawie jest
+jeden egzemplarz. Klawisz Windows zachowuje logo. Obie spacje są szare.
+Jedna ma podświetlaną szczelinę, druga ma jasny nadruk. Kółko myszy przewija
 bibliotekę. Przed zapisem uzupełnij wszystkie wolne miejsca.
 
 W edytorze **Ctrl+Z** cofa operację, **Ctrl+Y** lub **Ctrl+Shift+Z** ponawia ją,
@@ -88,14 +90,17 @@ Jeśli ukryto wszystkie sekcje robocze, przy uruchomieniu otwierają się Ustawi
 ### Aktualizacje
 
 Przy uruchomieniu DeltaUI sprawdza w tle najnowsze publiczne stabilne wydanie
-w GitHub Releases. Gdy dostępna jest nowsza wersja, w nagłówku pojawia się
-**Dostępna aktualizacja**. Kliknięcie otwiera stronę wydania w domyślnej
+w GitHub Releases. Na górnym pasku widać wersję aplikacji i wynik sprawdzenia.
+Użyj **Sprawdź teraz**, by powtórzyć sprawdzenie, także po błędzie połączenia.
+Gdy dostępna jest nowsza wersja, **Zobacz wydanie** otwiera jej stronę w domyślnej
 przeglądarce, skąd można pobrać instalator. Bez połączenia z GitHubem
 aplikacja pozostaje dostępna do konfiguracji klawiatury.
 
 ## Instalator Windows
 
-Instalator Windows x64 jest dostępny na [stronie wydań projektu](../../releases). Po wykryciu
+Instalator Redesign umieszcza `DeltaUI_Redesign.exe` w osobnym katalogu
+`%LOCALAPPDATA%\Programs\DeltaUI_Redesign`. Obie wersje korzystają ze wspólnych
+preferencji użytkownika. Po wykryciu
 istniejącej instalacji proponuje naprawę, odinstalowanie lub reinstalację. Domyślnie
 zachowuje eksporty `.delta` w katalogu programu.
 
@@ -104,7 +109,7 @@ konsoli **x64 Native Tools Command Prompt for Visual Studio** uruchom
 `build-installer.cmd`. Wymagany jest NSIS 3.11 lub nowszy z `makensis.exe`
 w `PATH`. Skrypt przełącza narzędzia C++ na x86, aby zbudować moduł dla
 standardowego instalatora NSIS. Instalowana aplikacja pozostaje x64, a instalator
-odrzuca 32-bitowy Windows. Wynikiem jest `bin/DeltaUI-Setup.exe`.
+odrzuca 32-bitowy Windows. Wynikiem jest `bin/DeltaUI_Redesign-Setup.exe`.
 
 ## Kompilacja
 
@@ -117,7 +122,7 @@ W katalogu projektu uruchom:
 .\build.cmd
 ```
 
-Skrypt uruchamia testy, buduje wydanie i kopiuje je do `bin/DeltaUI.exe`.
+Skrypt uruchamia testy, buduje wydanie i kopiuje je do `bin/DeltaUI_Redesign.exe`.
 Pierwszy build potrzebuje internetu do pobrania zależności kompilacji (`winres`
 i zależności przechodnich). Wersje są ustalone w `Cargo.lock`. Po pobraniu
 zależności można używać `.\build.cmd --offline`. Sam program działa offline.
@@ -131,7 +136,7 @@ cargo test --locked
 cargo build --locked --release
 ```
 
-Wtedy EXE znajdziesz w `target/release/DeltaUI.exe`.
+Wtedy EXE znajdziesz w `target/release/DeltaUI_Redesign.exe`.
 
 ## Mapa projektu i testowanie
 

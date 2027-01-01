@@ -1,7 +1,7 @@
 use std::{collections::HashMap, sync::{OnceLock, atomic::{AtomicUsize, Ordering}}};
 
 static LANGUAGE: OnceLock<AtomicUsize> = OnceLock::new();
-const INSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\DeltaUI";
+const INSTALL_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\DeltaUI_Redesign";
 const HKCU: usize = 0x80000001u32 as i32 as isize as usize;
 static CATALOG: OnceLock<HashMap<&'static str, [&'static str; 5]>> = OnceLock::new();
 
