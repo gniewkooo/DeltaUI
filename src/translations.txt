@@ -215,9 +215,7 @@ Could not save keycaps|Nie udało się zapisać nakładek|Speichern fehlgeschlag
 White Escape|Biały Escape|Weißes Escape|Échap blanc|Белый Escape|Escape blanco
 Red Escape|Czerwony Escape|Rotes Escape|Échap rouge|Красный Escape|Escape rojo
 White Shift|Biały Shift|Weißes Shift|Maj blanc|Белый Shift|Shift blanco
-Grey Shift|Szary Shift|Graues Shift|Maj gris|Серый Shift|Shift gris
 White Enter|Biały Enter|Weißes Enter|Entrée blanche|Белый Enter|Enter blanco
-Grey Enter|Szary Enter|Graues Enter|Entrée grise|Серый Enter|Enter gris
 Printed spacebar|Spacja z nadrukiem|Leertaste mit Aufdruck|Espace imprimée|Пробел с рисунком|Espacio con diseño
 Shine-through spacebar|Spacja podświetlana|Beleuchtete Leertaste|Espace rétroéclairée|Пробел с подсветкой|Espacio retroiluminado
 Left Shift|Lewy Shift|Linke Umschalttaste|Maj gauche|Левый Shift|Mayús izq.

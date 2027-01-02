@@ -39,16 +39,19 @@ wygląd efektów urządzenia i działa także na danych przykładowych.
 
 Wybierz **Oświetlenie → Zmień nakładkę klawisza**. Przeciągnij nakładkę z klawiatury
 na środek dolnego panelu, a następnie przeciągnij zamiennik na odsłonięty przełącznik.
-Biały START z nadrukiem pasuje do lewego Shiftu lub Entera. W zestawie jest
-jeden egzemplarz. Klawisz Windows zachowuje logo. Obie spacje są szare.
+Lewy Shift i Enter mają białe nakładki. Każdą z nich można zamienić na jedyny
+biały START z nieprzepuszczającym światła nadrukiem. Przy odczycie starszego
+układu program zastępuje usunięte szare warianty białymi, zachowując pozostałe
+wybory. Klawisz Windows zachowuje logo. Obie spacje są szare.
 Jedna ma podświetlaną szczelinę, druga ma jasny nadruk. Kółko myszy przewija
 bibliotekę. Przed zapisem uzupełnij wszystkie wolne miejsca.
 
 W edytorze **Ctrl+Z** cofa operację, **Ctrl+Y** lub **Ctrl+Shift+Z** ponawia ją,
 a **Esc** anuluje przeciąganie lub wraca do oświetlenia. **Ctrl+S** zapisuje tutaj
 wyłącznie wygląd klawiatury na koncie Windows, wspólny dla profili tego modelu.
-Wymiana nakładek nie wysyła poleceń do urządzenia. Napisy korzystają z osadzonego
-[podzbioru Outfit SemiBold](assets/fonts/README.md).
+Wymiana nakładek nie wysyła poleceń do urządzenia. Standardowe napisy korzystają
+z osadzonego [podzbioru Outfit SemiBold](assets/fonts/README.md). Czerwony ESC
+i biały START mają [własne oznaczenia](assets/keycaps.md).
 
 ## Ustawienia aplikacji
 

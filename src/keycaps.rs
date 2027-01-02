@@ -79,24 +79,20 @@ pub struct Spec {
 #[repr(u8)]
 pub enum Cap {
     WhiteEsc = 1,
-    RedEsc,
-    WhiteShift,
-    GreyShift,
-    WhiteEnter,
-    GreyEnter,
-    Win,
-    CustomStart,
-    PrintedSpacebar,
-    LitSpacebar,
+    RedEsc = 2,
+    WhiteShift = 3,
+    WhiteEnter = 5,
+    Win = 7,
+    CustomStart = 8,
+    PrintedSpacebar = 9,
+    LitSpacebar = 10,
 }
 use Cap::*;
-pub const ALL: [Cap; 10] = [
+pub const ALL: [Cap; 8] = [
     WhiteEsc,
     RedEsc,
     WhiteShift,
-    GreyShift,
     WhiteEnter,
-    GreyEnter,
     Win,
     CustomStart,
     PrintedSpacebar,
@@ -110,9 +106,7 @@ impl Cap {
             WhiteEsc => ("White Escape", Escape, 4, WHITE, Text("Esc")),
             RedEsc => ("Red Escape", Escape, 4, 0xf36b4e, Chevrons),
             WhiteShift => ("White Shift", LeftShift, 9, WHITE, Text("Shift")),
-            GreyShift => ("Grey Shift", LeftShift, 9, GREY, Text("Shift")),
             WhiteEnter => ("White Enter", Enter, 9, WHITE, Text("Enter")),
-            GreyEnter => ("Grey Enter", Enter, 9, GREY, Text("Enter")),
             Win => ("Windows", Windows, 5, WHITE, Logo),
             CustomStart => ("START", LeftShift, 9, WHITE, PrintedStart),
             PrintedSpacebar => ("Printed spacebar", Space, 25, GREY, PrintedSpace),
@@ -127,7 +121,7 @@ impl Cap {
         }
     }
     pub fn index(self) -> usize {
-        self as usize - 1
+        ALL.iter().position(|&cap| cap == self).unwrap()
     }
     pub fn fits(self, slot: usize) -> bool {
         let Some(m) = MOUNTS.get(slot) else {
@@ -171,13 +165,14 @@ impl Layout {
         }
         Some(value)
     }
-    pub fn decode(value: u32) -> Option<Self> {
-        // Old layouts used ID 8 for a grey Win replacement. Keep the other choices.
-        let value = if value >> 12 & 15 == CustomStart as u32 {
-            (value & !(15 << 12)) | ((Win as u32) << 12)
-        } else {
-            value
-        };
+    pub fn decode(mut value: u32) -> Option<Self> {
+        // Migrate discontinued caps only in their original registry slots.
+        for (slot, old, cap) in [(1, 4, WhiteShift), (2, 6, WhiteEnter), (3, 8, Win)] {
+            let shift = 4 * slot;
+            if value >> shift & 15 == old {
+                value = (value & !(15 << shift)) | ((cap as u32) << shift);
+            }
+        }
         let layout = Self(std::array::from_fn(|i| {
             ALL.into_iter()
                 .find(|&c| c as u32 == (value >> (4 * i)) & 15)
@@ -264,7 +259,9 @@ mod tests {
     #[test]
     fn fit_is_physical_and_profile_independent() {
         let mut s = Session::default();
-        for cap in ALL {
+        assert_eq!(ALL.map(|cap| cap as u8), [1, 2, 3, 5, 7, 8, 9, 10]);
+        for (index, cap) in ALL.into_iter().enumerate() {
+            assert_eq!(cap.index(), index);
             for (slot, mount) in MOUNTS.iter().enumerate() {
                 let expected = if cap == CustomStart {
                     matches!(mount.position, LeftShift | Enter)
@@ -293,7 +290,7 @@ mod tests {
                 install: false
             }));
             assert_eq!(s.layout.encode(), None);
-            assert_eq!(s.layout.tray().count(), 6);
+            assert_eq!(s.layout.tray().count(), 4);
             let other = s
                 .layout
                 .tray()
@@ -320,9 +317,19 @@ mod tests {
         assert_eq!(s.layout, stock);
     }
     #[test]
-    fn start_is_unique_and_old_win_ids_migrate() {
+    fn discontinued_caps_migrate_in_their_original_slots() {
+        for (old, current) in [
+            (0xA_8_6_4_2, 0xA_7_5_3_2),
+            (0xA_8_6_8_2, 0xA_7_5_8_2),
+            (0xA_8_8_4_2, 0xA_7_8_3_2),
+        ] {
+            assert_eq!(Layout::decode(old).and_then(Layout::encode), Some(current));
+        }
+    }
+
+    #[test]
+    fn start_is_unique() {
         let v = Layout::default().encode().unwrap();
-        assert_eq!(Layout::decode(v + (1 << 12)), Some(Layout::default()));
         assert!(Layout::decode((v & !0xff0) | 0x880).is_none());
         for slot in [1, 2] {
             let mut layout = Layout::default();
@@ -341,6 +348,7 @@ mod tests {
             v & !15,
             v & !15 | 3,
             v & !15 | 15,
+            (v & !0xff0) | 0x460,
         ] {
             assert!(Layout::decode(bad).is_none());
         }

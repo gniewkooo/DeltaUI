@@ -500,7 +500,7 @@ mod tests {
         grab(&mut a, WhiteEsc);
         a.cap_pointer(Some((tray.cx(), tray.cy())));
         a.render(&mut d);
-        grab(&mut a, GreyShift);
+        grab(&mut a, CustomStart);
         a.cap_pointer(Some((slot.cx(), slot.cy())));
         assert!(a.caps.session.layout.at(0).is_none());
         assert!(a.cap_shortcut(83, true, false));
@@ -594,6 +594,6 @@ mod tests {
         }
         a.caps.tick(true);
         assert!(!a.caps.animated());
-        assert_eq!(a.caps.session.layout.tray().count(), 6);
+        assert_eq!(a.caps.session.layout.tray().count(), 4);
     }
 }
