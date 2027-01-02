@@ -2,9 +2,9 @@
 use crate::{matrix::KEYS, settings};
 
 pub const SUPPORTED: bool = !cfg!(feature = "custom-keyboard");
-pub const GREY: u32 = 0xa4a4a9;
+pub const GREY: u32 = 0x939399;
 pub const ESC_INSERT: u32 = 0xfff8f6;
-pub const WHITE: u32 = 0xe1e6eb;
+pub const WHITE: u32 = 0xc8cdd2;
 const PREFERENCE: &str = "Keycaps.DPKB_DELTA_87.ANSI.v1";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

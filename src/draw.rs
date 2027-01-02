@@ -279,6 +279,9 @@ impl Surface {
         self.pending = true;
     }
     pub fn shade(&mut self, b: R, rad: f32, mut f: impl FnMut(f32, f32) -> Color) {
+        self.shade_over(b, rad, |u, v, _| f(u, v));
+    }
+    pub fn shade_over(&mut self, b: R, rad: f32, mut f: impl FnMut(f32, f32, Color) -> Color) {
         let q = b.px();
         let (w, h) = (self.w, self.h);
         let pixels = self.pixels();
@@ -297,7 +300,7 @@ impl Surface {
                     continue;
                 }
                 let p = &mut pixels[(y * w + x) as usize];
-                let c = f(dx / bw, v);
+                let c = f(dx / bw, v, *p);
                 *p = if alpha >= 1. { c } else { mix(*p, c, alpha) };
             }
         }

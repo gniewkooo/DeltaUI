@@ -450,7 +450,7 @@ fn lighting_follows_profile_across_keyboard_pages() {
             app.render(&mut canvas);
             let cap = app.hits.iter().find(|hit| hit.act == Act::Key(17)).unwrap().rect;
             let pixels = canvas.pixels();
-            for (key, plastic) in [(17, 0xe1e6eb), (9, crate::keycaps::GREY)] {
+            for (key, plastic) in [(17, crate::keycaps::WHITE), (9, crate::keycaps::GREY)] {
                 let rect = app.hits.iter().find(|hit| hit.act == Act::Key(key)).unwrap().rect;
                 let x = rect.cx() as usize;
                 // Sample the plastic well inside the bevel and below the legend.

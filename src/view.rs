@@ -22,8 +22,8 @@ const TIPS: [&str; 8] = [
 // tightly cropped BGR strips, including the original fade at the exit.
 const PHOTO_PITCH: f32 = 42.4;
 const CABLE_HEIGHT: f32 = 215.;
-const CASE_WHITE: Color = 0xe1e6eb;
-const CASE_BASE: Color = 0xd7dce1;
+const CASE_RIM: Color = 0xd4d9df;
+const CASE_BASE: Color = 0xc6cbd1;
 
 fn draw_coil(d: &mut Surface, board: R) {
     let source: &[u8; 51990] = include_bytes!("../assets/coil-v24.bgr");
@@ -660,8 +660,8 @@ impl App {
         let b = to_layer(board);
         let pitch = board.w / 19.44;
         let unit = pitch * 2.;
-        d.round(b, unit * 0.78, CASE_WHITE);
-        d.round(b.inset(unit * 0.06), unit * 0.72, 0xdce1e6);
+        d.round(b, unit * 0.78, CASE_RIM);
+        d.round(b.inset(unit * 0.06), unit * 0.72, 0xcdd2d8);
         d.round(b.inset(unit * 0.17), unit * 0.61, CASE_BASE);
         recesses(d, b, unit);
         let cfg = &self.profile.blocks[0];
@@ -718,7 +718,7 @@ impl App {
             let base = if pressed {
                 0x90939a
             } else if white {
-                CASE_WHITE
+                crate::keycaps::WHITE
             } else {
                 crate::keycaps::GREY
             };

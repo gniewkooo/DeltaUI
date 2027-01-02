@@ -19,7 +19,7 @@ pub(super) fn plastic(d: &mut Surface, b: R, u: f32, base: Color) {
         let dy = (end + radius).max(0.);
         let rim = (dx * dx + dy * dy).sqrt() - radius;
         if rim < -0.024 {
-            let bowl = ((0.39 - y) * 0.18).max(0.) + (0.25 - edge).max(0.) * 0.14;
+            let bowl = ((0.43 - y) * 0.43).max(0.) + (0.25 - edge).max(0.) * 0.14;
             return mix(base, 0x393844, bowl);
         }
         let wall = (rim / 0.043 + 0.48).clamp(0., 1.);
@@ -436,6 +436,41 @@ fn printed_marks_do_not_follow_the_led() {
     assert_eq!(Cap::PrintedSpacebar.spec().plastic, crate::keycaps::GREY);
 }
 
+#[cfg(all(test, not(feature = "custom-keyboard")))]
+#[test]
+fn white_led_legends_contrast_with_white_and_grey_caps() {
+    let mut app = App::new(0);
+    app.caps.saved = crate::keycaps::Layout::default();
+    app.edit("effect 5 0\ncolor 255 255 255\nmulti 5 0".into());
+    let board = r(0., 0., 972., 374.);
+    let mut d = Surface::new(972, 374);
+    app.board(&mut d, board, false, false);
+
+    let pixels = d.pixels();
+    let green = |color: Color| (color >> 8 & 255) as u8;
+    for (id, minimum) in [(17, 48), (9, 102)] {
+        assert_eq!(app.rgb_out()[id], 0xffffff);
+        let key = KEYS.iter().find(|key| key.id == id).unwrap();
+        let bounds = key_bounds(board, key.x, key.y, key.w);
+        let center = bounds.cx() as usize;
+        let edge = (bounds.cx() - bounds.h * 0.26) as usize;
+        let mut contrast = 0;
+        for y in (bounds.y + bounds.h * 0.10) as usize..(bounds.y + bounds.h * 0.33) as usize {
+            let background = green(pixels[y * 972 + edge]);
+            for x in center - 7..=center + 7 {
+                let pixel = pixels[y * 972 + x];
+                if pixel & 0xffffff == 0xe6f5ff {
+                    contrast = contrast.max(green(pixel).saturating_sub(background));
+                }
+            }
+        }
+        assert!(
+            contrast >= minimum,
+            "key {id} green contrast was {contrast}, expected {minimum}"
+        );
+    }
+}
+
 #[test]
 #[ignore = "Render the two illustrated keycaps at reference and tray sizes"]
 fn render_special_caps() -> std::io::Result<()> {
@@ -463,5 +498,10 @@ fn render_special_caps() -> std::io::Result<()> {
             face(&mut out, b.inset(0.037 * u), u, cap, ESC_INSERT, false);
         }
     }
-    crate::tests::save_frame(&mut out, "sizes.bmp")
+    crate::tests::save_frame(&mut out, "sizes.bmp")?;
+    let mut app = App::new(0);
+    app.edit("effect 5 0\ncolor 255 255 255\nmulti 5 0".into());
+    let mut board = Surface::new(972, 374);
+    app.board(&mut board, r(0., 0., 972., 374.), false, false);
+    crate::tests::save_frame(&mut board, "white.bmp")
 }
