@@ -3,6 +3,7 @@ use crate::{matrix::KEYS, settings};
 
 pub const SUPPORTED: bool = !cfg!(feature = "custom-keyboard");
 pub const GREY: u32 = 0xa4a4a9;
+pub const ESC_INSERT: u32 = 0xfff8f6;
 pub const WHITE: u32 = 0xe1e6eb;
 const PREFERENCE: &str = "Keycaps.DPKB_DELTA_87.ANSI.v1";
 
@@ -107,7 +108,7 @@ impl Cap {
         use Light::*;
         let (name, position, quarters, plastic, light) = match self {
             WhiteEsc => ("White Escape", Escape, 4, WHITE, Text("Esc")),
-            RedEsc => ("Red Escape", Escape, 4, 0xcb3940, Chevrons),
+            RedEsc => ("Red Escape", Escape, 4, 0xf36b4e, Chevrons),
             WhiteShift => ("White Shift", LeftShift, 9, WHITE, Text("Shift")),
             GreyShift => ("Grey Shift", LeftShift, 9, GREY, Text("Shift")),
             WhiteEnter => ("White Enter", Enter, 9, WHITE, Text("Enter")),

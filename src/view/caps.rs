@@ -1,7 +1,8 @@
+mod artwork;
 use super::*;
 use crate::{
     cap_editor::Command::{Back, Continue, Discard, Grab, Redo, Save as SaveCaps, Undo},
-    keycaps::{Cap, Light, MOUNTS},
+    keycaps::{Cap, Light, ESC_INSERT, MOUNTS},
 };
 
 pub(super) fn plastic(d: &mut Surface, b: R, u: f32, base: Color) {
@@ -57,7 +58,9 @@ pub(super) fn face(d: &mut Surface, b: R, u: f32, c: Cap, ink: Color, pressed: b
         (true, crate::keycaps::WHITE) => 0x90939a,
         (true, plastic) => mix(plastic, 0x303038, 0.43),
     };
-    plastic(d, b, u, base);
+    if !matches!(spec.light, Light::Chevrons | Light::PrintedStart) {
+        plastic(d, b, u, base);
+    }
     let center = b.cx();
     let text = legend_rect(b, u);
     let cy = text.cy();
@@ -65,30 +68,7 @@ pub(super) fn face(d: &mut Surface, b: R, u: f32, c: Cap, ink: Color, pressed: b
     match spec.light {
         Light::Text(s) => d.legend(text, s, size, ink),
         Light::Logo => key_legend(d, text, size, true, ink),
-        Light::Chevrons => {
-            let y = b.y + b.h * 0.34;
-            let block = r(center - 0.30 * u, y - 0.20 * u, 0.60 * u, 0.54 * u);
-            d.ring(
-                block,
-                u * 0.11,
-                (u * 0.013).max(0.7),
-                mix(base, 0x341510, 0.27),
-            );
-            for n in 0..5 {
-                let x = center + u * (0.072 * n as f32 - 0.205);
-                for sign in [-1., 1.] {
-                    d.line(
-                        x,
-                        y + sign * u * 0.112,
-                        x + 0.11 * u,
-                        y,
-                        (u * 0.032).max(0.8),
-                        ink,
-                    );
-                }
-            }
-            d.legend(r(b.x, y + u * 0.09, b.w, u * 0.21), "ESC", u * 0.155, ink);
-        }
+        Light::Chevrons | Light::PrintedStart => artwork::draw(d, b, c, ink, pressed),
         Light::Slit => {
             let slit = r(
                 center - u * 0.30,
@@ -98,25 +78,6 @@ pub(super) fn face(d: &mut Surface, b: R, u: f32, c: Cap, ink: Color, pressed: b
             );
             d.round(slit.inset(-u * 0.018), 0.05 * u, mix(base, ink, 0.33));
             d.round(slit, u * 0.032, ink);
-        }
-        Light::PrintedStart => {
-            let line = mix(base, 0x555d6d, 0.59);
-            let y = b.y + 0.42 * b.h;
-            d.legend(r(b.x, y - 0.22 * u, b.w, 0.44 * u), "START", 0.34 * u, line);
-            for sign in [-1., 1.] {
-                for vertical in [-1., 1.] {
-                    mark(
-                        d,
-                        center + sign * 0.74 * u,
-                        y + vertical * 0.12 * u,
-                        sign * 0.13,
-                        vertical * 0.13,
-                        u,
-                        line,
-                        base,
-                    );
-                }
-            }
         }
         Light::PrintedSpace => {
             let y = b.y + b.h * 0.43;
@@ -291,7 +252,11 @@ impl App {
                 local.inset(u * 0.037),
                 u,
                 c,
-                if c == Cap::RedEsc { 0xffffff } else { 0x404046 },
+                if c == Cap::RedEsc {
+                    ESC_INSERT
+                } else {
+                    0x404046
+                },
                 false,
             );
             self.hit(r(x, item.y, w, u), Caps(Grab(c)), c.spec().name);
@@ -388,6 +353,7 @@ impl App {
                     .iter()
                     .position(|m| m.position == c.spec().position)
                     .map_or(0x48484a, |i| self.caps.ink[i]);
+                let ink = if c == Cap::RedEsc { ESC_INSERT } else { ink };
                 face(d, b.inset(b.h * 0.037), b.h, c, ink, false);
                 if self.caps.drag.is_none() {
                     self.hit(b, Caps(Grab(c)), c.spec().name);
@@ -468,4 +434,34 @@ fn printed_marks_do_not_follow_the_led() {
     }
     assert_eq!(Cap::LitSpacebar.spec().plastic, crate::keycaps::GREY);
     assert_eq!(Cap::PrintedSpacebar.spec().plastic, crate::keycaps::GREY);
+}
+
+#[test]
+#[ignore = "Render the two illustrated keycaps at reference and tray sizes"]
+fn render_special_caps() -> std::io::Result<()> {
+    for (cap, name, w, h) in [
+        (Cap::RedEsc, "escape", 560, 560),
+        (Cap::CustomStart, "start", 990, 430),
+    ] {
+        let mut out = Surface::new(w, h);
+        out.pixels().fill(0x202126);
+        face(
+            &mut out,
+            r(0., 0., w as f32, h as f32),
+            h as f32 / 0.926,
+            cap,
+            ESC_INSERT,
+            false,
+        );
+        crate::tests::save_frame(&mut out, &format!("{name}.bmp"))?;
+    }
+    let mut out = Surface::new(340, 220);
+    out.pixels().fill(0x202126);
+    for (y, u) in [(6., 24.), (40., 46.), (104., 96.)] {
+        for (x, cap) in [(4., Cap::RedEsc), (u + 14., Cap::CustomStart)] {
+            let b = r(x, y, u * cap.spec().quarters as f32 / 4., u);
+            face(&mut out, b.inset(0.037 * u), u, cap, ESC_INSERT, false);
+        }
+    }
+    crate::tests::save_frame(&mut out, "sizes.bmp")
 }

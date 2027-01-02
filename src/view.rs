@@ -765,7 +765,7 @@ impl App {
                     };
                     let item = layout.at(slot);
                     let ink = if item == Some(Cap::RedEsc) && light == 0. {
-                        0xffffff
+                        crate::keycaps::ESC_INSERT
                     } else {
                         ink
                     };

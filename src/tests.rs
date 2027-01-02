@@ -522,9 +522,6 @@ fn native_layout() {
 #[test]
 #[ignore = "Diagnostic rendering to a temporary directory, no USB"]
 fn native_render() -> std::io::Result<()> {
-    use std::io::Write;
-    let path = std::env::temp_dir().join("delta-frames");
-    std::fs::create_dir_all(&path)?;
     for (w, h, page, tab, theme) in [
         (1920, 960, 1, 0, None),
         (1920, 960, 2, 1, None),
@@ -613,30 +610,7 @@ fn native_render() -> std::io::Result<()> {
             None if editor => format!("{w}-editor.bmp"),
             None => format!("{w}-{page}.bmp"),
         };
-        let mut file = std::fs::File::create(path.join(name))?;
-        let n = (w * h * 4) as u32;
-        file.write_all(b"BM")?;
-        for field in [
-            54 + n,
-            0,
-            54,
-            40,
-            w as u32,
-            (-h) as u32,
-            0x200001,
-            0,
-            n,
-            0,
-            0,
-            0,
-            0,
-        ] {
-            file.write_all(&field.to_le_bytes())?
-        }
-        let data = out.pixels();
-        file.write_all(unsafe {
-            std::slice::from_raw_parts(data.as_ptr() as *const u8, n as usize)
-        })?;
+        save_frame(&mut out, &name)?;
     }
     Ok(())
 }
@@ -1421,4 +1395,36 @@ fn update_actions_follow_the_check_result() {
             assert!(a.enabled_action(h.act) && h.rect.bottom() <= 58.);
         }
     }
+}
+
+pub(crate) fn save_frame(out: &mut Surface, name: &str) -> std::io::Result<()> {
+    use std::io::Write;
+    let path = std::env::temp_dir().join("delta-frames");
+    std::fs::create_dir_all(&path)?;
+    let (w, h) = (out.w, out.h);
+    let mut file = std::fs::File::create(path.join(name))?;
+    let n = (w * h * 4) as u32;
+    file.write_all(b"BM")?;
+    for field in [
+        54 + n,
+        0,
+        54,
+        40,
+        w as u32,
+        (-h) as u32,
+        0x200001,
+        0,
+        n,
+        0,
+        0,
+        0,
+        0,
+    ] {
+        file.write_all(&field.to_le_bytes())?
+    }
+    let data = out.pixels();
+    file.write_all(unsafe {
+        std::slice::from_raw_parts(data.as_ptr() as *const u8, n as usize)
+    })?;
+    Ok(())
 }
