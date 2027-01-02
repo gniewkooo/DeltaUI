@@ -70,7 +70,9 @@ fn escape(x: f32, y: f32) -> bool {
     if rounded(dx.abs() - 103.5, dy.abs() - 103., 17.) > 0. {
         return false;
     }
-    if y >= 310.5 && (206. ..370.).contains(&x) {
+    // The top slash at the left of E reaches the edge of the notch.
+    let left = if y < 320. { 206. } else { 202.5 };
+    if y >= 310.5 && (left..370.5).contains(&x) {
         return letter(b'E', (x - 212.5) / 0.425, (y - 320.5) / 0.46)
             || letter(b'S', (x - 263.) / 0.455, (y - 320.5) / 0.46)
             || letter(b'C', (x - 317.) / 0.435, (y - 320.75) / 0.46);
@@ -80,8 +82,7 @@ fn escape(x: f32, y: f32) -> bool {
     const PITCH: f32 = 33.25;
     // Soften the point without changing the pitch of the diagonals.
     let phase = dx + ((y - 266.5).powi(2) + 2.25).sqrt() + 84.75;
-    // Stop the band above the C, keeping two complete slashes on each side.
-    if y >= 310.5 && ((x < 206. && phase >= 3. * PITCH) || (x >= 370. && phase < 7. * PITCH)) {
+    if y >= 310.5 && (3. * PITCH..7. * PITCH).contains(&phase) {
         return false;
     }
     phase >= 0. && phase % PITCH < 15.
@@ -177,6 +178,7 @@ fn six_chevrons_and_four_breaks_in_the_escape_frame() {
         .collect();
     assert_eq!(points, [201, 234, 267, 300, 334, 367]);
     assert!(!escape(370., 311.));
+    assert!(escape(201., 339.) && !escape(204., 339.));
     for sx in [-1., 1.] {
         for sy in [-1., 1.] {
             for offset in [-10., 0., 10.] {
