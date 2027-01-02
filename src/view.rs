@@ -764,8 +764,9 @@ impl App {
                         self.caps.saved
                     };
                     let item = layout.at(slot);
-                    let ink = if item == Some(Cap::RedEsc) && light == 0. {
-                        crate::keycaps::ESC_INSERT
+                    let ink = if item == Some(Cap::RedEsc) {
+                        // The translucent white insert still reflects ambient light when the LED is red.
+                        mix(crate::keycaps::ESC_INSERT, rgb, 0.20 * light)
                     } else {
                         ink
                     };
